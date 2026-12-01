@@ -1,0 +1,3362 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F1115" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CoachPro" />
+  <title>CoachPro 2.0 — Приложение персонального тренера</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            base: '#0F1115',
+            card: '#1A1D24',
+            cardAlt: '#14171D',
+            borderDark: '#282C37',
+            gold: {
+              400: '#FBBF24',
+              500: '#F59E0B',
+              600: '#D97706',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    html, body {
+      background-color: #0F1115;
+      color: #F3F4F6;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overscroll-behavior-y: none;
+      margin: 0;
+      padding: 0;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view {
+      animation: fadeSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes pulseRing {
+      0% { transform: scale(0.985); opacity: 0.85; }
+      50% { transform: scale(1.015); opacity: 1; }
+      100% { transform: scale(0.985); opacity: 0.85; }
+    }
+    .timer-active-glow {
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.28);
+      animation: pulseRing 2s infinite ease-in-out;
+    }
+    .pb-safe {
+      padding-bottom: calc(env(safe-area-inset-bottom, 12px) + 78px);
+    }
+    .nav-safe {
+      padding-bottom: env(safe-area-inset-bottom, 8px);
+    }
+    .pt-safe {
+      padding-top: env(safe-area-inset-top, 10px);
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(1) opacity(0.7);
+    }
+  </style>
+</head>
+<body class="bg-[#0F1115] text-gray-100 min-h-screen flex flex-col selection:bg-amber-500 selection:text-black">
+
+  <!-- ВЕРХНЯЯ ШАПКА -->
+  <header class="sticky top-0 z-30 bg-[#0F1115]/92 backdrop-blur-md border-b border-[#282C37] pt-safe">
+    <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-[#0F1115]">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 10.5v3M22 10.5v3M12 6.5v11"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-black text-base tracking-tight text-white">COACH<span class="text-amber-500">PRO</span></span>
+            <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">2.0</span>
+          </div>
+          <p id="header-subtitle" class="text-[11px] text-gray-400 leading-none mt-0.5">База подопечных</p>
+        </div>
+      </div>
+
+      <!-- Мини-виджет активного таймера -->
+      <button id="header-timer-pill" onclick="switchTab('tools')" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/50 text-amber-400 text-xs font-bold active:scale-95 transition">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+        <span id="header-timer-text">01:30</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ОСНОВНОЙ КОНТЕЙНЕР -->
+  <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-safe">
+
+    <!-- ==================== 1. ВКЛАДКА: КЛИЕНТЫ ==================== -->
+    <section id="view-clients" class="animate-view space-y-3.5">
+      <!-- Поиск + Кнопка добавления -->
+      <div class="flex gap-2">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input id="client-search" type="text" placeholder="Поиск по имени или цели..." oninput="renderClients()"
+            class="w-full bg-[#1A1D24] border border-[#282C37] focus:border-amber-500 rounded-xl pl-10 pr-3 py-3 text-sm text-white placeholder-gray-500 outline-none transition" />
+        </div>
+        <button onclick="openClientModal()" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/20 transition shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          <span class="text-sm">Клиент</span>
+        </button>
+      </div>
+
+      <!-- Фильтры статуса клиентов -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <button id="filter-all" onclick="setClientFilter('all')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-amber-500 text-[#0F1115]">
+          Все (<span id="count-all">0</span>)
+        </button>
+        <button id="filter-active" onclick="setClientFilter('active')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-[#1A1D24] border border-[#282C37] text-gray-300 transition">
+          Активные (<span id="count-active">0</span>)
+        </button>
+        <button id="filter-expiring" onclick="setClientFilter('expiring')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-[#1A1D24] border border-[#282C37] text-gray-300 transition">
+          Горит абонемент (<span id="count-expiring">0</span>)
+        </button>
+        <button id="filter-absent" onclick="setClientFilter('absent')" class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-[#1A1D24] border border-[#282C37] text-gray-300 transition">
+          Давно не был (<span id="count-absent">0</span>)
+        </button>
+      </div>
+
+      <!-- Плашка демо-режима -->
+      <div id="demo-banner" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <span class="text-xs text-amber-300">Загружена демо-база с графиками и абонементами</span>
+        <button onclick="clearDemoData()" class="text-xs font-extrabold text-amber-400 underline shrink-0">Очистить</button>
+      </div>
+
+      <!-- Список карточек клиентов -->
+      <div id="clients-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== 2. ВКЛАДКА: ТРЕНИРОВКИ ==================== -->
+    <section id="view-workouts" class="hidden animate-view space-y-4">
+      <!-- Выбор клиента -->
+      <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold uppercase tracking-wider text-gray-400">Подопечный</label>
+          <span id="workout-client-goal" class="text-xs font-semibold text-amber-400"></span>
+        </div>
+        <select id="workout-client-select" onchange="onWorkoutClientChange()"
+          class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-3 text-sm font-semibold text-white outline-none">
+        </select>
+
+        <!-- Шаблоны программ и добавление сплита -->
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <button onclick="openAddDayModal()" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+            Новый день / сплит
+          </button>
+          <button onclick="openTemplateModal()" class="bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 text-gray-200 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
+            <svg class="w-4 h-4 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+            Шаблон сплита
+          </button>
+        </div>
+      </div>
+
+      <!-- Переключатель тренировочных дней -->
+      <div id="workout-days-tabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+      <!-- Содержимое выбранного тренировочного дня -->
+      <div id="workout-day-content" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== 3. ВКЛАДКА: ТАЙМЕР И КБЖУ ==================== -->
+    <section id="view-tools" class="hidden animate-view space-y-4">
+      <div class="grid grid-cols-3 gap-1.5 bg-[#1A1D24] p-1.5 rounded-2xl border border-[#282C37]">
+        <button id="subtab-timer" onclick="switchToolSubtab('timer')" class="py-2 rounded-xl text-xs font-bold bg-amber-500 text-[#0F1115] transition">
+          ⏱ Таймер
+        </button>
+        <button id="subtab-kbju" onclick="switchToolSubtab('kbju')" class="py-2 rounded-xl text-xs font-bold text-gray-400 transition">
+          🥗 КБЖУ
+        </button>
+        <button id="subtab-1rm" onclick="switchToolSubtab('1rm')" class="py-2 rounded-xl text-xs font-bold text-gray-400 transition">
+          🏋️ 1ПМ %
+        </button>
+      </div>
+
+      <!-- 3.1 ТАЙМЕР ОТДЫХА -->
+      <div id="tool-panel-timer" class="space-y-4">
+        <div id="timer-card" class="bg-[#1A1D24] border border-[#282C37] rounded-3xl p-6 text-center space-y-5 transition-all">
+          <div class="flex items-center justify-between text-xs text-gray-400">
+            <span class="font-semibold uppercase tracking-wider">Отдых между подходами</span>
+            <label class="flex items-center gap-1.5 cursor-pointer">
+              <input id="timer-sound-toggle" type="checkbox" checked class="accent-amber-500 w-4 h-4 rounded">
+              <span>Звук/Вибро</span>
+            </label>
+          </div>
+
+          <div class="relative w-52 h-52 mx-auto flex items-center justify-center">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="#282C37" stroke-width="8" />
+              <circle id="timer-progress-ring" cx="60" cy="60" r="52" fill="none" stroke="#F59E0B" stroke-width="8"
+                stroke-dasharray="326.72" stroke-dashoffset="0" stroke-linecap="round" class="transition-all duration-300" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="timer-display" class="text-5xl font-black tracking-tight text-white tabular-nums">01:30</span>
+              <span id="timer-status-label" class="text-xs font-medium text-gray-400 mt-1">Готов к старту</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-center gap-3">
+            <button onclick="adjustTimer(-15)" class="px-4 py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-sm font-bold text-gray-300 active:scale-95 transition">
+              -15 сек
+            </button>
+            <button onclick="adjustTimer(15)" class="px-4 py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-sm font-bold text-gray-300 active:scale-95 transition">
+              +15 сек
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <button id="timer-start-btn" onclick="toggleTimer()" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 rounded-2xl text-base shadow-lg shadow-amber-500/20 transition">
+              Старт
+            </button>
+            <button onclick="resetTimer()" class="bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 text-gray-200 font-bold py-3.5 rounded-2xl text-base transition">
+              Сброс
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2.5">
+          <p class="text-xs font-bold uppercase tracking-wider text-gray-400">Быстрые пресеты</p>
+          <div class="grid grid-cols-5 gap-2">
+            <button onclick="setTimerPreset(45)" class="py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] hover:border-amber-500 text-xs font-bold text-white active:scale-95 transition">45с</button>
+            <button onclick="setTimerPreset(60)" class="py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] hover:border-amber-500 text-xs font-bold text-white active:scale-95 transition">60с</button>
+            <button onclick="setTimerPreset(90)" class="py-2.5 rounded-xl bg-amber-500/15 border border-amber-500 text-xs font-bold text-amber-400 active:scale-95 transition">90с</button>
+            <button onclick="setTimerPreset(120)" class="py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] hover:border-amber-500 text-xs font-bold text-white active:scale-95 transition">2м</button>
+            <button onclick="setTimerPreset(180)" class="py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] hover:border-amber-500 text-xs font-bold text-white active:scale-95 transition">3м</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3.2 КАЛЬКУЛЯТОР КБЖУ -->
+      <div id="tool-panel-kbju" class="hidden space-y-4">
+        <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">Расчёт КБЖУ (Миффлин — Сан-Жеор)</h3>
+            <button onclick="fillKbjuFromClient()" class="text-xs text-amber-400 font-semibold hover:underline">Подставить клиента</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">Пол</label>
+              <select id="kbju-gender" onchange="calculateKBJU()" class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+                <option value="male">Мужской</option>
+                <option value="female">Женский</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">Возраст (лет)</label>
+              <input id="kbju-age" type="number" value="28" oninput="calculateKBJU()" class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">Вес (кг)</label>
+              <input id="kbju-weight" type="number" step="0.1" value="80" oninput="calculateKBJU()" class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">Рост (см)</label>
+              <input id="kbju-height" type="number" value="180" oninput="calculateKBJU()" class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Уровень активности</label>
+            <select id="kbju-activity" onchange="calculateKBJU()" class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+              <option value="1.2">1.2 — Сидячий образ жизни</option>
+              <option value="1.375">1.375 — Лёгкая активность (1–3 тр/нед)</option>
+              <option value="1.55" selected>1.55 — Средняя активность (3–5 тр/нед)</option>
+              <option value="1.725">1.725 — Высокая активность (6–7 тр/нед)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Цель программы</label>
+            <select id="kbju-goal" onchange="calculateKBJU()" class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+              <option value="deficit">Сушка / Похудение (-18% ккал)</option>
+              <option value="maintain">Поддержание формы (100%)</option>
+              <option value="surplus">Набор мышечной массы (+15% ккал)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-[#1f232c] to-[#15181e] border border-amber-500/30 rounded-2xl p-4 space-y-3">
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs font-bold uppercase text-gray-400">Целевая норма</span>
+            <div>
+              <span id="res-kcal" class="text-3xl font-black text-amber-400">2450</span>
+              <span class="text-xs font-bold text-gray-400 ml-1">ккал/день</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-[#0F1115] rounded-xl p-2.5 border border-[#282C37]">
+              <div class="text-[11px] text-gray-400">Белки</div>
+              <div id="res-protein" class="text-lg font-extrabold text-white">160 г</div>
+            </div>
+            <div class="bg-[#0F1115] rounded-xl p-2.5 border border-[#282C37]">
+              <div class="text-[11px] text-gray-400">Жиры</div>
+              <div id="res-fat" class="text-lg font-extrabold text-white">72 г</div>
+            </div>
+            <div class="bg-[#0F1115] rounded-xl p-2.5 border border-[#282C37]">
+              <div class="text-[11px] text-gray-400">Углеводы</div>
+              <div id="res-carbs" class="text-lg font-extrabold text-white">290 г</div>
+            </div>
+          </div>
+
+          <div class="pt-1 flex gap-2">
+            <select id="kbju-save-client-select" class="flex-1 bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-xs text-white outline-none"></select>
+            <button onclick="saveKbjuToClient()" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-bold px-4 py-2.5 rounded-xl text-xs shrink-0 transition">
+              Сохранить в карту
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3.3 КАЛЬКУЛЯТОР 1ПМ -->
+      <div id="tool-panel-1rm" class="hidden space-y-4">
+        <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3.5">
+          <h3 class="text-sm font-bold text-white">Калькулятор 1ПМ (Одноповторный максимум)</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">Рабочий вес (кг)</label>
+              <input id="rm-weight" type="number" step="0.5" value="100" oninput="calculate1RM()"
+                class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-3 text-base font-bold text-white outline-none" />
+            </div>
+            <div>
+              <label class="text-[11px] text-gray-400 block mb-1">Повторения (1–15)</label>
+              <input id="rm-reps" type="number" min="1" max="20" value="5" oninput="calculate1RM()"
+                class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-3 text-base font-bold text-white outline-none" />
+            </div>
+          </div>
+
+          <div class="bg-[#0F1115] border border-amber-500/30 rounded-xl p-3.5 flex items-center justify-between">
+            <div>
+              <div class="text-xs text-gray-400">Расчётный 1ПМ (среднее Эпли/Бжицки)</div>
+              <div class="text-[11px] text-gray-500 mt-0.5">Для планирования силовых циклов</div>
+            </div>
+            <div class="text-right">
+              <span id="rm-result" class="text-3xl font-black text-amber-400">114.6</span>
+              <span class="text-xs font-bold text-gray-400">кг</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2.5">
+          <p class="text-xs font-bold uppercase tracking-wider text-gray-400">Процентная сетка от 1ПМ</p>
+          <div id="rm-table" class="grid grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. ВКЛАДКА: ДАННЫЕ И НАСТРОЙКИ ==================== -->
+    <section id="view-data" class="hidden animate-view space-y-4">
+      <!-- Сводка тренера -->
+      <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">Общая сводка тренера</h3>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-xl p-3">
+            <div id="stat-total-clients" class="text-2xl font-black text-white">0</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">Всего клиентов</div>
+          </div>
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-xl p-3">
+            <div id="stat-active-subs" class="text-2xl font-black text-emerald-400">0</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">Активных абонементов</div>
+          </div>
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-xl p-3">
+            <div id="stat-visits-month" class="text-2xl font-black text-amber-400">0</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">Посещений за 30 дней</div>
+          </div>
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-xl p-3">
+            <div id="stat-debt-count" class="text-2xl font-black text-red-400">0</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">Долги / просрочки</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Резервное копирование JSON -->
+      <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 class="text-sm font-bold text-white">Резервная копия базы (JSON)</h3>
+          <p class="text-xs text-gray-400 mt-1">Сохраняет всех клиентов, абонементы, даты посещений, замеры и историю прогресса по упражнениям в один файл.</p>
+        </div>
+
+        <button onclick="exportDataJSON()" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/15 transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Скачать бэкап (.json)
+        </button>
+
+        <label class="w-full bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 text-gray-200 font-semibold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 cursor-pointer transition">
+          <svg class="w-5 h-5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          Восстановить из файла (.json)
+          <input type="file" accept=".json,application/json" onchange="importDataJSON(event)" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Подсказка по установке PWA -->
+      <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="text-amber-400">📲</span> Установка на экран телефона (PWA)
+        </h3>
+        <p class="text-xs text-gray-400 leading-relaxed">
+          <strong class="text-gray-200">Android (Chrome / Samsung):</strong> Меню <span class="text-amber-400">⋮</span> → <em>«Добавить на главный экран»</em> или <em>«Установить приложение»</em>.<br>
+          <strong class="text-gray-200">iOS (Safari):</strong> Кнопка <span class="text-amber-400">«Поделиться»</span> → <em>«На экран «Домой»»</em>.
+        </p>
+      </div>
+
+      <!-- Управление демо-базой -->
+      <div class="bg-[#1A1D24] border border-red-900/40 rounded-2xl p-4 space-y-3">
+        <h3 class="text-sm font-bold text-red-400">Сброс и демо-данные</h3>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="restoreDemoData()" class="bg-[#0F1115] border border-[#282C37] text-gray-300 font-semibold py-2.5 px-3 rounded-xl text-xs active:scale-95 transition">
+            Загрузить демо-базу
+          </button>
+          <button onclick="openConfirmReset()" class="bg-red-500/15 border border-red-500/40 text-red-400 font-bold py-2.5 px-3 rounded-xl text-xs active:scale-95 transition">
+            Удалить все данные
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- НИЖНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-[#14171D]/95 backdrop-blur-lg border-t border-[#282C37] nav-safe">
+    <div class="max-w-lg mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('clients')" id="nav-clients" class="flex flex-col items-center justify-center gap-1 text-amber-500 transition">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <span class="text-[11px] font-bold">Клиенты</span>
+      </button>
+
+      <button onclick="switchTab('workouts')" id="nav-workouts" class="flex flex-col items-center justify-center gap-1 text-gray-400 transition">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 10.5v3M22 10.5v3M12 6.5v11"/>
+        </svg>
+        <span class="text-[11px] font-semibold">Тренировки</span>
+      </button>
+
+      <button onclick="switchTab('tools')" id="nav-tools" class="flex flex-col items-center justify-center gap-1 text-gray-400 transition">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M10 2h4"/>
+        </svg>
+        <span class="text-[11px] font-semibold">КБЖУ/Таймер</span>
+      </button>
+
+      <button onclick="switchTab('data')" id="nav-data" class="flex flex-col items-center justify-center gap-1 text-gray-400 transition">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/>
+        </svg>
+        <span class="text-[11px] font-semibold">Данные</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== МОДАЛЬНЫЕ ОКНА ==================== -->
+
+  <!-- 1. ПОЛНОЭКРАННАЯ / BOTTOM-SHEET КАРТОЧКА КЛИЕНТА С ТАБАМИ -->
+  <div id="modal-client-detail" class="fixed inset-0 z-40 hidden bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl h-[94vh] sm:h-[90vh] flex flex-col animate-view">
+      <!-- Шапка карточки клиента -->
+      <div class="p-4 border-b border-[#282C37] flex items-center justify-between shrink-0">
+        <div class="min-w-0 pr-2">
+          <div class="flex items-center gap-2">
+            <h3 id="detail-name" class="text-base font-black text-white truncate">Имя клиента</h3>
+            <span id="detail-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+          </div>
+          <p id="detail-meta" class="text-xs text-amber-400 font-medium truncate mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="detail-edit-btn" class="px-3 py-1.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-xs font-bold text-gray-200 active:scale-95">
+            Изменить
+          </button>
+          <button onclick="closeModal('modal-client-detail')" class="w-8 h-8 rounded-full bg-[#0F1115] border border-[#282C37] text-gray-400 flex items-center justify-center font-bold">✕</button>
+        </div>
+      </div>
+
+      <!-- Внутренние табы карточки клиента -->
+      <div class="px-3 py-2 bg-[#14171D] border-b border-[#282C37] flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <button onclick="switchDetailTab('overview')" id="dtab-overview" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-500 text-[#0F1115] transition">Обзор</button>
+        <button onclick="switchDetailTab('subs')" id="dtab-subs" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">Абонементы</button>
+        <button onclick="switchDetailTab('visits')" id="dtab-visits" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">Посещения</button>
+        <button onclick="switchDetailTab('measurements')" id="dtab-measurements" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">Замеры</button>
+        <button onclick="switchDetailTab('progress')" id="dtab-progress" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">📈 Прогресс</button>
+        <button onclick="switchDetailTab('program')" id="dtab-program" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">Программа</button>
+      </div>
+
+      <!-- Контент выбранного таба карточки клиента -->
+      <div id="detail-body" class="p-4 overflow-y-auto flex-1 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- 2. МОДАЛКА ДОБАВЛЕНИЯ / РЕДАКТИРОВАНИЯ КЛИЕНТА -->
+  <div id="modal-client" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col animate-view">
+      <div class="p-4 border-b border-[#282C37] flex items-center justify-between">
+        <h3 id="modal-client-title" class="text-base font-extrabold text-white">Новый клиент</h3>
+        <button onclick="closeModal('modal-client')" class="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400 flex items-center justify-center">✕</button>
+      </div>
+      <form id="form-client" onsubmit="saveClient(event)" class="p-4 overflow-y-auto space-y-3.5">
+        <input type="hidden" id="c-id" />
+        <div>
+          <label class="text-xs text-gray-400 block mb-1">Имя и фамилия *</label>
+          <input id="c-name" type="text" required placeholder="Например: Алексей Морозов"
+            class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Телефон / WhatsApp</label>
+            <input id="c-phone" type="tel" placeholder="+7 777 123 45 67"
+              class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Цель тренировок</label>
+            <select id="c-goal" class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3 py-2.5 text-sm text-white outline-none">
+              <option value="Набор массы">Набор массы</option>
+              <option value="Сушка / Похудение">Сушка / Похудение</option>
+              <option value="Силовой прогресс">Силовой прогресс</option>
+              <option value="ОФП и тонус">ОФП и тонус</option>
+              <option value="Реабилитация / Спина">Реабилитация / Спина</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Возраст</label>
+            <input id="c-age" type="number" placeholder="28"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Рост (см)</label>
+            <input id="c-height" type="number" placeholder="178"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Дата старта</label>
+            <input id="c-start-date" type="date"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2.5 text-xs text-white outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Старт вес (кг)</label>
+            <input id="c-start-weight" type="number" step="0.1" placeholder="85.0"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Текущий (кг) *</label>
+            <input id="c-current-weight" type="number" step="0.1" required placeholder="82.5"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Цель вес (кг)</label>
+            <input id="c-target-weight" type="number" step="0.1" placeholder="78.0"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="text-xs text-gray-400 block mb-1">Заметки (травмы, особенности, техника)</label>
+          <textarea id="c-notes" rows="2" placeholder="Например: протрузия L4-L5, исключить осевую нагрузку..."
+            class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none"></textarea>
+        </div>
+
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm shadow-lg shadow-amber-500/20 transition">
+          Сохранить клиента
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. МОДАЛКА ОФОРМЛЕНИЯ / ПРОДЛЕНИЯ АБОНЕМЕНТА -->
+  <div id="modal-sub" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3.5 animate-view max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Оформить абонемент</h3>
+          <p id="sub-modal-client-name" class="text-xs text-amber-400"></p>
+        </div>
+        <button onclick="closeModal('modal-sub')" class="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400 flex items-center justify-center">✕</button>
+      </div>
+
+      <form onsubmit="saveSubscription(event)" class="space-y-3">
+        <input type="hidden" id="sub-client-id" />
+
+        <!-- Быстрый выбор тарифа -->
+        <div>
+          <label class="text-xs text-gray-400 block mb-1.5">Тип абонемента</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="selectSubPreset('8 занятий', 8, 30)" class="sub-preset-btn bg-[#0F1115] border border-[#282C37] hover:border-amber-500 p-2.5 rounded-xl text-left transition">
+              <div class="text-xs font-extrabold text-white">8 занятий</div>
+              <div class="text-[10px] text-gray-400">Срок 30 дней</div>
+            </button>
+            <button type="button" onclick="selectSubPreset('12 занятий', 12, 30)" class="sub-preset-btn bg-amber-500/15 border border-amber-500 p-2.5 rounded-xl text-left transition">
+              <div class="text-xs font-extrabold text-amber-400">12 занятий</div>
+              <div class="text-[10px] text-gray-400">Срок 30 дней</div>
+            </button>
+            <button type="button" onclick="selectSubPreset('16 занятий', 16, 45)" class="sub-preset-btn bg-[#0F1115] border border-[#282C37] hover:border-amber-500 p-2.5 rounded-xl text-left transition">
+              <div class="text-xs font-extrabold text-white">16 занятий</div>
+              <div class="text-[10px] text-gray-400">Срок 45 дней</div>
+            </button>
+            <button type="button" onclick="selectSubPreset('Безлимит 30 дн.', 999, 30)" class="sub-preset-btn bg-[#0F1115] border border-[#282C37] hover:border-amber-500 p-2.5 rounded-xl text-left transition">
+              <div class="text-xs font-extrabold text-white">Безлимит (по датам)</div>
+              <div class="text-[10px] text-gray-400">Без лимита визитов</div>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Название тарифа</label>
+            <input id="sub-title" type="text" required value="12 занятий"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Кол-во занятий (999 = безлим)</label>
+            <input id="sub-total" type="number" min="1" required value="12"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm font-bold text-amber-400 outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Дата начала</label>
+            <input id="sub-start" type="date" required onchange="autoUpdateSubEndDate()"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Дата окончания</label>
+            <input id="sub-end" type="date" required
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-xs text-white outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Стоимость</label>
+            <input id="sub-price" type="number" value="45000" required
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm font-bold text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Валюта</label>
+            <select id="sub-currency" class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2.5 text-sm text-white outline-none">
+              <option value="₸">₸ (KZT)</option>
+              <option value="₽">₽ (RUB)</option>
+              <option value="$">$ (USD)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Статус оплаты</label>
+            <select id="sub-payment-status" onchange="toggleSubPaidInput()" class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2.5 text-xs font-bold text-white outline-none">
+              <option value="paid">Оплачено</option>
+              <option value="partial">Частично</option>
+              <option value="debt">Долг</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="sub-paid-amount-wrap" class="hidden">
+          <label class="text-xs text-gray-400 block mb-1">Внесено сейчас (сумма)</label>
+          <input id="sub-paid-amount" type="number" value="0"
+            class="w-full bg-[#0F1115] border border-amber-500/50 rounded-xl px-3.5 py-2.5 text-sm font-bold text-amber-400 outline-none" />
+        </div>
+
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm shadow-lg shadow-amber-500/20 transition">
+          Активировать абонемент
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. МОДАЛКА ОТМЕТКИ ПОСЕЩЕНИЯ (ВИЗИТА) -->
+  <div id="modal-visit" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3.5 animate-view">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Отметить посещение</h3>
+          <p id="visit-modal-client-name" class="text-xs text-amber-400"></p>
+        </div>
+        <button onclick="closeModal('modal-visit')" class="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400 flex items-center justify-center">✕</button>
+      </div>
+
+      <form onsubmit="saveVisit(event)" class="space-y-3">
+        <input type="hidden" id="visit-client-id" />
+        <div>
+          <label class="text-xs text-gray-400 block mb-1">Дата тренировки</label>
+          <input id="visit-date" type="date" required
+            class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+        </div>
+
+        <div>
+          <label class="text-xs text-gray-400 block mb-1">Комментарий / Фокус тренировки</label>
+          <input id="visit-note" type="text" placeholder="Например: Грудь + трицепс, кардио 15 мин"
+            class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+        </div>
+
+        <label class="flex items-center gap-3 bg-[#0F1115] border border-[#282C37] rounded-xl p-3 cursor-pointer">
+          <input id="visit-deduct" type="checkbox" checked class="w-5 h-5 accent-amber-500 rounded" />
+          <div>
+            <div class="text-xs font-bold text-white">Списать 1 тренировку с активного абонемента</div>
+            <div id="visit-sub-hint" class="text-[11px] text-gray-400">Остаток уменьшится автоматически</div>
+          </div>
+        </label>
+
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm shadow-lg shadow-amber-500/20 transition">
+          Записать визит
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. МОДАЛКА ДОБАВЛЕНИЯ РАСШИРЕННОГО ЗАМЕРА -->
+  <div id="modal-measurement" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col animate-view">
+      <div class="p-4 border-b border-[#282C37] flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Новый замер антропометрии</h3>
+          <p id="meas-modal-client-name" class="text-xs text-amber-400"></p>
+        </div>
+        <button onclick="closeModal('modal-measurement')" class="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400 flex items-center justify-center">✕</button>
+      </div>
+
+      <form onsubmit="saveMeasurement(event)" class="p-4 overflow-y-auto space-y-3">
+        <input type="hidden" id="meas-client-id" />
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Дата *</label>
+            <input id="meas-date" type="date" required
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] text-amber-400 font-bold block mb-1">Вес (кг) *</label>
+            <input id="meas-weight" type="number" step="0.1" required
+              class="w-full bg-[#0F1115] border border-amber-500/50 rounded-xl px-3 py-2 text-sm font-black text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">% жира</label>
+            <input id="meas-bodyfat" type="number" step="0.1" placeholder="14.5"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm text-white outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Грудь (см)</label>
+            <input id="meas-chest" type="number" step="0.5" placeholder="102"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Плечи (см)</label>
+            <input id="meas-shoulders" type="number" step="0.5" placeholder="118"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Талия узкая (см)</label>
+            <input id="meas-waist" type="number" step="0.5" placeholder="78"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Талия по пупку (см)</label>
+            <input id="meas-navel" type="number" step="0.5" placeholder="81"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Бёдра / таз (см)</label>
+            <input id="meas-hips" type="number" step="0.5" placeholder="98"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Икры (см)</label>
+            <input id="meas-calves" type="number" step="0.5" placeholder="38"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm text-white outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Бицепс Лев. / Прав. (см)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input id="meas-biceps-l" type="number" step="0.5" placeholder="Л: 37"
+                class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs text-white outline-none" />
+              <input id="meas-biceps-r" type="number" step="0.5" placeholder="П: 37.5"
+                class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs text-white outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] text-gray-400 block mb-1">Бедро Лев. / Прав. (см)</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <input id="meas-thigh-l" type="number" step="0.5" placeholder="Л: 58"
+                class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs text-white outline-none" />
+              <input id="meas-thigh-r" type="number" step="0.5" placeholder="П: 58.5"
+                class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs text-white outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="text-[11px] text-gray-400 block mb-1">Заметка к замеру</label>
+          <input id="meas-note" type="text" placeholder="Утром натощак, после разгрузки..."
+            class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-xs text-white outline-none" />
+        </div>
+
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm transition">
+          Сохранить замер
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. МОДАЛКА ЗАПИСИ СИЛОВОГО РЕЗУЛЬТАТА / ПРОГРЕССА В УПРАЖНЕНИИ -->
+  <div id="modal-ex-log" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3.5 animate-view">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Записать результат в упражнении</h3>
+        <button onclick="closeModal('modal-ex-log')" class="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400 flex items-center justify-center">✕</button>
+      </div>
+      <form onsubmit="saveManualExerciseLog(event)" class="space-y-3">
+        <input type="hidden" id="exlog-client-id" />
+        <div>
+          <label class="text-xs text-gray-400 block mb-1">Упражнение *</label>
+          <input id="exlog-name" list="exlog-suggestions" type="text" required placeholder="Например: Жим штанги лёжа"
+            class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+          <datalist id="exlog-suggestions"></datalist>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Дата</label>
+            <input id="exlog-date" type="date" required
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2.5 text-xs text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Вес (кг) *</label>
+            <input id="exlog-weight" type="number" step="0.5" required placeholder="80"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm font-bold text-amber-400 outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Повторения *</label>
+            <input id="exlog-reps" type="number" min="1" max="50" required value="8"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm font-bold text-white outline-none" />
+          </div>
+        </div>
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm transition">
+          Добавить в историю прогресса
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. МОДАЛКА ДОБАВЛЕНИЯ ТРЕНИРОВОЧНОГО ДНЯ -->
+  <div id="modal-add-day" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-4 animate-view">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Новый тренировочный день</h3>
+        <button onclick="closeModal('modal-add-day')" class="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400 flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs text-gray-400 block mb-1">Название сплита</label>
+          <input id="new-day-name" type="text" placeholder="Например: День 1 — Грудь / Трицепс"
+            class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-3 text-sm text-white outline-none" />
+        </div>
+        <button onclick="createWorkoutDay()" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm transition">
+          Создать день
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. МОДАЛКА ВЫБОРА ШАБЛОНА ПРОГРАММЫ -->
+  <div id="modal-templates" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3 animate-view">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Загрузить готовый шаблон</h3>
+        <button onclick="closeModal('modal-templates')" class="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400 flex items-center justify-center">✕</button>
+      </div>
+      <div class="space-y-2">
+        <button onclick="applyWorkoutTemplate('fullbody')" class="w-full text-left bg-[#0F1115] hover:border-amber-500 border border-[#282C37] p-3 rounded-2xl transition">
+          <div class="font-bold text-sm text-amber-400">Фулбоди (Full Body A / B)</div>
+          <div class="text-xs text-gray-400 mt-0.5">2 сбалансированные тренировки на всё тело (для 2–3 занятий/нед).</div>
+        </button>
+        <button onclick="applyWorkoutTemplate('upperlower')" class="w-full text-left bg-[#0F1115] hover:border-amber-500 border border-[#282C37] p-3 rounded-2xl transition">
+          <div class="font-bold text-sm text-amber-400">Верх / Низ (Upper / Lower)</div>
+          <div class="text-xs text-gray-400 mt-0.5">Разделение на верхний плечевой пояс и ноги/кор.</div>
+        </button>
+        <button onclick="applyWorkoutTemplate('ppl')" class="w-full text-left bg-[#0F1115] hover:border-amber-500 border border-[#282C37] p-3 rounded-2xl transition">
+          <div class="font-bold text-sm text-amber-400">Тяни / Толкай / Ноги (PPL)</div>
+          <div class="text-xs text-gray-400 mt-0.5">Классический 3-дневный сплит для гипертрофии и силы.</div>
+        </button>
+        <button onclick="applyWorkoutTemplate('split4')" class="w-full text-left bg-[#0F1115] hover:border-amber-500 border border-[#282C37] p-3 rounded-2xl transition">
+          <div class="font-bold text-sm text-amber-400">Сплит 4 дня (Грудь/Спина/Ноги/Плечи+Руки)</div>
+          <div class="text-xs text-gray-400 mt-0.5">Детальная проработка каждой мышечной группы 4 раза в неделю.</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. МОДАЛКА ДОБАВЛЕНИЯ / РЕДАКТИРОВАНИЯ УПРАЖНЕНИЯ -->
+  <div id="modal-exercise" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3.5 animate-view">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-ex-title" class="text-base font-extrabold text-white">Добавить упражнение</h3>
+        <button onclick="closeModal('modal-exercise')" class="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400 flex items-center justify-center">✕</button>
+      </div>
+      <form onsubmit="saveExercise(event)" class="space-y-3">
+        <input type="hidden" id="ex-id" />
+        <div>
+          <label class="text-xs text-gray-400 block mb-1">Название упражнения *</label>
+          <input id="ex-name" type="text" required placeholder="Например: Жим гантелей на наклонной 30°"
+            class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Подходы</label>
+            <input id="ex-sets" type="number" min="1" max="12" value="4"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm font-bold text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Повторения</label>
+            <input id="ex-reps" type="text" value="10-12" placeholder="8-10"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm font-bold text-white outline-none" />
+          </div>
+          <div>
+            <label class="text-xs text-gray-400 block mb-1">Вес (кг)</label>
+            <input id="ex-weight" type="number" step="0.5" value="20"
+              class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm font-bold text-amber-400 outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs text-gray-400 block mb-1">Комментарий тренера (темп, RPE, пауза)</label>
+          <input id="ex-note" type="text" placeholder="Темп 3-1-1, RPE 8, отдых 90с"
+            class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-2.5 text-sm text-white outline-none" />
+        </div>
+        <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm transition">
+          Сохранить упражнение
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 10. МОДАЛКА ПОДТВЕРЖДЕНИЯ ДЕЙСТВИЯ -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#1A1D24] border border-[#282C37] w-full max-w-sm rounded-3xl p-5 space-y-4 animate-view">
+      <h3 id="confirm-title" class="text-base font-extrabold text-white">Подтвердите действие</h3>
+      <p id="confirm-text" class="text-xs text-gray-400 leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button onclick="closeModal('modal-confirm')" class="py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-xs font-bold text-gray-300">Отмена</button>
+        <button id="confirm-yes-btn" class="py-2.5 rounded-xl bg-red-500 text-white text-xs font-extrabold">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200">
+    <div id="toast-text" class="bg-[#232732] border border-amber-500/60 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl whitespace-nowrap">
+      Сохранено
+    </div>
+  </div>
+
+  <script>
+    // ==================== СОСТОЯНИЕ И ХРАНИЛИЩЕ ====================
+    const STORAGE_KEY = 'coachpro_trainer_app_v2';
+
+    let appState = {
+      isDemo: true,
+      clients: [],
+      selectedClientId: null,
+      selectedDayId: null
+    };
+
+    let clientFilter = 'all';
+    let activeDetailClientId = null;
+    let activeDetailTab = 'overview';
+    let selectedProgressMetric = 'weight';
+    let selectedProgressExercise = '';
+    let selectedChartPointIndex = null;
+
+    // Утилита работы с датами
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function addDaysISO(dateStr, days) {
+      const d = new Date(dateStr || todayISO());
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    function daysBetween(dateStr1, dateStr2) {
+      const d1 = new Date(dateStr1);
+      const d2 = new Date(dateStr2);
+      d1.setHours(0, 0, 0, 0);
+      d2.setHours(0, 0, 0, 0);
+      return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+    }
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '—';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      return `${parts[2]}.${parts[1]}.${parts[0].slice(2)}`;
+    }
+
+    function calcEpley1RM(weight, reps) {
+      const w = parseFloat(weight) || 0;
+      const r = parseInt(reps, 10) || 1;
+      if (r <= 1) return +w.toFixed(1);
+      return +(w * (1 + r / 30)).toFixed(1);
+    }
+
+    // ==================== РАСШИРЕННЫЕ ДЕМО-ДАННЫЕ (3 МЕСЯЦА ПРОГРЕССА) ====================
+    function getInitialDemoData() {
+      const today = todayISO();
+      return {
+        isDemo: true,
+        selectedClientId: 'c_demo_1',
+        selectedDayId: 'd_demo_1',
+        clients: [
+          {
+            id: 'c_demo_1',
+            name: 'Артём Волков',
+            phone: '+77015551234',
+            goal: 'Набор массы',
+            age: 27,
+            height: 182,
+            startDate: '2026-09-05',
+            startWeight: 74.0,
+            currentWeight: 78.6,
+            targetWeight: 83.0,
+            notes: 'Акцент на верх груди и ширину спины. Правое плечо тщательно разминать.',
+            kbju: { kcal: 2980, protein: 168, fat: 82, carbs: 392 },
+            subscriptions: [
+              {
+                id: 'sub_101',
+                title: '12 занятий',
+                total: 12,
+                used: 12,
+                startDate: '2026-09-05',
+                endDate: '2026-10-05',
+                price: 45000,
+                paidAmount: 45000,
+                currency: '₸',
+                paymentStatus: 'paid'
+              },
+              {
+                id: 'sub_102',
+                title: '12 занятий',
+                total: 12,
+                used: 5,
+                startDate: addDaysISO(today, -12),
+                endDate: addDaysISO(today, 18),
+                price: 45000,
+                paidAmount: 45000,
+                currency: '₸',
+                paymentStatus: 'paid'
+              }
+            ],
+            visits: [
+              { id: 'v_1', date: addDaysISO(today, -12), note: 'Грудь + трицепс, тест рабочих весов', subId: 'sub_102' },
+              { id: 'v_2', date: addDaysISO(today, -9), note: 'Спина + бицепс, тяга 75 кг', subId: 'sub_102' },
+              { id: 'v_3', date: addDaysISO(today, -6), note: 'Ноги + плечи, присед 95 кг', subId: 'sub_102' },
+              { id: 'v_4', date: addDaysISO(today, -4), note: 'Грудь + трицепс, новый рекорд в жиме', subId: 'sub_102' },
+              { id: 'v_5', date: addDaysISO(today, -2), note: 'Спина + задняя дельта', subId: 'sub_102' }
+            ],
+            measurements: [
+              { date: '2026-09-05', weight: 74.0, bodyFat: 15.2, chest: 97.5, shoulders: 115.0, waist: 78.5, navel: 80.5, hips: 94.5, bicepsL: 34.5, bicepsR: 35.0, thighL: 55.0, thighR: 55.5, calves: 36.5, note: 'Стартовый замер' },
+              { date: '2026-10-05', weight: 75.8, bodyFat: 15.0, chest: 99.0, shoulders: 116.5, waist: 79.0, navel: 81.0, hips: 95.5, bicepsL: 35.5, bicepsR: 36.0, thighL: 56.5, thighR: 57.0, calves: 37.0, note: 'После 1-го месяца' },
+              { date: '2026-11-05', weight: 77.3, bodyFat: 14.8, chest: 100.5, shoulders: 118.0, waist: 79.5, navel: 81.5, hips: 96.5, bicepsL: 36.5, bicepsR: 37.0, thighL: 58.0, thighR: 58.0, calves: 37.5, note: 'Хороший отклик по спине и рукам' },
+              { date: today, weight: 78.6, bodyFat: 14.6, chest: 102.0, shoulders: 119.5, waist: 80.0, navel: 81.5, hips: 97.5, bicepsL: 37.2, bicepsR: 37.8, thighL: 59.0, thighR: 59.5, calves: 38.0, note: 'Утром натощак' }
+            ],
+            exerciseLogs: [
+              { id: 'el_1', exerciseName: 'Жим штанги лёжа', date: '2026-09-08', weight: 70, reps: 8, e1rm: calcEpley1RM(70, 8) },
+              { id: 'el_2', exerciseName: 'Жим штанги лёжа', date: '2026-10-02', weight: 77.5, reps: 8, e1rm: calcEpley1RM(77.5, 8) },
+              { id: 'el_3', exerciseName: 'Жим штанги лёжа', date: '2026-11-01', weight: 85, reps: 6, e1rm: calcEpley1RM(85, 6) },
+              { id: 'el_4', exerciseName: 'Жим штанги лёжа', date: addDaysISO(today, -4), weight: 90, reps: 6, e1rm: calcEpley1RM(90, 6) },
+              { id: 'el_5', exerciseName: 'Приседания со штангой', date: '2026-09-12', weight: 80, reps: 10, e1rm: calcEpley1RM(80, 10) },
+              { id: 'el_6', exerciseName: 'Приседания со штангой', date: '2026-10-15', weight: 90, reps: 8, e1rm: calcEpley1RM(90, 8) },
+              { id: 'el_7', exerciseName: 'Приседания со штангой', date: addDaysISO(today, -6), weight: 100, reps: 6, e1rm: calcEpley1RM(100, 6) },
+              { id: 'el_8', exerciseName: 'Тяга верхнего блока', date: '2026-09-10', weight: 55, reps: 12, e1rm: calcEpley1RM(55, 12) },
+              { id: 'el_9', exerciseName: 'Тяга верхнего блока', date: addDaysISO(today, -2), weight: 75, reps: 10, e1rm: calcEpley1RM(75, 10) }
+            ],
+            workouts: [
+              {
+                id: 'd_demo_1',
+                name: 'День 1 — Грудь / Плечи',
+                exercises: [
+                  { id: 'e1', name: 'Жим штанги лёжа', sets: 4, reps: '6-8', weight: 90, bestWeight: 90, note: 'Мост, пауза на груди 1 сек', completedSets: [true, true, false, false] },
+                  { id: 'e2', name: 'Жим гантелей на наклонной 30°', sets: 3, reps: '10', weight: 30, bestWeight: 30, note: 'Темп 3-1-1', completedSets: [false, false, false] },
+                  { id: 'e3', name: 'Махи гантелями в стороны', sets: 4, reps: '15', weight: 12, bestWeight: 12, note: 'Отдых 60 сек', completedSets: [false, false, false, false] }
+                ]
+              },
+              {
+                id: 'd_demo_2',
+                name: 'День 2 — Спина / Бицепс',
+                exercises: [
+                  { id: 'e4', name: 'Тяга верхнего блока', sets: 4, reps: '10', weight: 75, bestWeight: 75, note: 'Сведение лопаток внизу', completedSets: [false, false, false, false] },
+                  { id: 'e5', name: 'Тяга гантели в наклоне', sets: 3, reps: '10', weight: 32, bestWeight: 32, note: 'Без раскачки корпуса', completedSets: [false, false, false] }
+                ]
+              }
+            ]
+          },
+          {
+            id: 'c_demo_2',
+            name: 'Елена Соколова',
+            phone: '+77029994455',
+            goal: 'Сушка / Похудение',
+            age: 32,
+            height: 168,
+            startDate: '2026-09-15',
+            startWeight: 70.5,
+            currentWeight: 64.8,
+            targetWeight: 60.0,
+            notes: 'Дискомфорт в правом колене при глубоких выпадах — заменяем на ягодичный мост.',
+            kbju: { kcal: 1650, protein: 128, fat: 54, carbs: 163 },
+            subscriptions: [
+              {
+                id: 'sub_201',
+                title: '8 занятий',
+                total: 8,
+                used: 7,
+                startDate: addDaysISO(today, -24),
+                endDate: addDaysISO(today, 3),
+                price: 34000,
+                paidAmount: 20000,
+                currency: '₸',
+                paymentStatus: 'partial'
+              }
+            ],
+            visits: [
+              { id: 'v_21', date: addDaysISO(today, -15), note: 'Фулбоди А + дорожка 20 мин', subId: 'sub_201' },
+              { id: 'v_22', date: addDaysISO(today, -11), note: 'Ягодицы + спина', subId: 'sub_201' },
+              { id: 'v_23', date: addDaysISO(today, -9), note: 'Круговая метаболическая', subId: 'sub_201' }
+            ],
+            measurements: [
+              { date: '2026-09-15', weight: 70.5, bodyFat: 28.5, chest: 95.0, shoulders: 101.0, waist: 77.0, navel: 82.0, hips: 104.5, bicepsL: 30.0, bicepsR: 30.0, thighL: 60.5, thighR: 61.0, calves: 37.5, note: 'Старт программы' },
+              { date: '2026-10-15', weight: 67.6, bodyFat: 26.2, chest: 93.0, shoulders: 100.0, waist: 73.5, navel: 78.0, hips: 101.5, bicepsL: 29.0, bicepsR: 29.0, thighL: 58.5, thighR: 59.0, calves: 37.0, note: 'Минус 3.5 см в талии' },
+              { date: today, weight: 64.8, bodyFat: 24.0, chest: 91.0, shoulders: 99.0, waist: 70.5, navel: 74.5, hips: 98.5, bicepsL: 28.5, bicepsR: 28.5, thighL: 56.5, thighR: 57.0, calves: 36.5, note: 'Отличная динамика!' }
+            ],
+            exerciseLogs: [
+              { id: 'el_21', exerciseName: 'Ягодичный мост в Смите', date: '2026-09-18', weight: 40, reps: 15, e1rm: calcEpley1RM(40, 15) },
+              { id: 'el_22', exerciseName: 'Ягодичный мост в Смите', date: '2026-10-20', weight: 60, reps: 12, e1rm: calcEpley1RM(60, 12) },
+              { id: 'el_23', exerciseName: 'Ягодичный мост в Смите', date: addDaysISO(today, -11), weight: 75, reps: 12, e1rm: calcEpley1RM(75, 12) }
+            ],
+            workouts: [
+              {
+                id: 'd_demo_3',
+                name: 'Фулбоди А — Ягодицы / Спина',
+                exercises: [
+                  { id: 'e6', name: 'Ягодичный мост в Смите', sets: 4, reps: '12', weight: 75, bestWeight: 75, note: 'Пауза 2 сек в верхней точке', completedSets: [true, false, false, false] },
+                  { id: 'e7', name: 'Румынская тяга с гантелями', sets: 3, reps: '12-15', weight: 18, bestWeight: 18, note: 'Растяжение задней поверхности бедра', completedSets: [false, false, false] }
+                ]
+              }
+            ]
+          },
+          {
+            id: 'c_demo_3',
+            name: 'Дмитрий Кравцов',
+            phone: '+77773216789',
+            goal: 'Силовой прогресс',
+            age: 35,
+            height: 179,
+            startDate: '2026-09-10',
+            startWeight: 88.0,
+            currentWeight: 89.2,
+            targetWeight: 90.0,
+            notes: 'Цель — жим лёжа 130 кг на 1 раз. Оплата нового блока при встрече.',
+            kbju: null,
+            subscriptions: [
+              {
+                id: 'sub_301',
+                title: '8 занятий',
+                total: 8,
+                used: 8,
+                startDate: addDaysISO(today, -32),
+                endDate: addDaysISO(today, -2),
+                price: 36000,
+                paidAmount: 36000,
+                currency: '₸',
+                paymentStatus: 'paid'
+              }
+            ],
+            visits: [
+              { id: 'v_31', date: addDaysISO(today, -10), note: 'Тяжёлый жим 115 кг 4×3', subId: 'sub_301' }
+            ],
+            measurements: [
+              { date: '2026-09-10', weight: 88.0, chest: 109, shoulders: 126, waist: 86, hips: 101, bicepsL: 40.5, bicepsR: 41.0 },
+              { date: addDaysISO(today, -10), weight: 89.2, chest: 111, shoulders: 128, waist: 85.5, hips: 101.5, bicepsL: 41.5, bicepsR: 42.0 }
+            ],
+            exerciseLogs: [
+              { id: 'el_31', exerciseName: 'Жим штанги лёжа', date: '2026-09-10', weight: 105, reps: 5, e1rm: calcEpley1RM(105, 5) },
+              { id: 'el_32', exerciseName: 'Жим штанги лёжа', date: addDaysISO(today, -10), weight: 115, reps: 3, e1rm: calcEpley1RM(115, 3) }
+            ],
+            workouts: []
+          }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          appState = JSON.parse(raw);
+          if (!Array.isArray(appState.clients)) appState.clients = [];
+          appState.clients.forEach(c => {
+            if (!Array.isArray(c.subscriptions)) c.subscriptions = [];
+            if (!Array.isArray(c.visits)) c.visits = [];
+            if (!Array.isArray(c.measurements)) c.measurements = [];
+            if (!Array.isArray(c.exerciseLogs)) c.exerciseLogs = [];
+            if (!Array.isArray(c.workouts)) c.workouts = [];
+          });
+        } else {
+          appState = getInitialDemoData();
+          saveState();
+        }
+      } catch (e) {
+        console.error('Ошибка загрузки localStorage', e);
+        appState = getInitialDemoData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('Ошибка сохранения в память устройства');
+      }
+    }
+
+    // ==================== ВСПОМОГАТЕЛЬНАЯ ЛОГИКА СТАТУСОВ АБОНЕМЕНТА И ВИЗИТОВ ====================
+    function getClientSubInfo(client) {
+      const subs = client.subscriptions || [];
+      if (subs.length === 0) {
+        return {
+          hasSub: false,
+          status: 'none', // green | warning | danger | none
+          label: 'Нет абонемента',
+          remaining: 0,
+          total: 0,
+          daysLeft: 0,
+          hasDebt: false,
+          sub: null
+        };
+      }
+      // Берём последний оформленный абонемент
+      const sub = subs[subs.length - 1];
+      const today = todayISO();
+      const daysLeft = daysBetween(today, sub.endDate);
+      const isUnlimited = sub.total >= 900;
+      const remaining = isUnlimited ? 999 : Math.max(0, sub.total - sub.used);
+      const hasDebt = sub.paymentStatus === 'debt' || sub.paymentStatus === 'partial';
+
+      let status = 'green';
+      let label = isUnlimited ? `Безлимит (${Math.max(0, daysLeft)} дн.)` : `${remaining} из ${sub.total} трен.`;
+
+      if ((!isUnlimited && remaining <= 0) || daysLeft < 0) {
+        status = 'danger';
+        label = daysLeft < 0 ? 'Просрочен' : 'Закончился';
+      } else if ((!isUnlimited && remaining <= 2) || daysLeft <= 3 || hasDebt) {
+        status = 'warning';
+        if (hasDebt) label += ' • Долг';
+      }
+
+      return {
+        hasSub: true,
+        status,
+        label,
+        remaining,
+        total: sub.total,
+        isUnlimited,
+        daysLeft,
+        hasDebt,
+        sub
+      };
+    }
+
+    function getClientVisitStats(client) {
+      const visits = [...(client.visits || [])].sort((a, b) => b.date.localeCompare(a.date));
+      const today = todayISO();
+      const lastVisitDate = visits[0]?.date || null;
+      const daysSinceLast = lastVisitDate ? daysBetween(lastVisitDate, today) : null;
+
+      const thirtyDaysAgo = addDaysISO(today, -30);
+      const visitsLast30 = visits.filter(v => v.date >= thirtyDaysAgo).length;
+
+      return {
+        visits,
+        lastVisitDate,
+        daysSinceLast,
+        visitsLast30,
+        totalVisits: visits.length
+      };
+    }
+
+    // ==================== НАВИГАЦИЯ И TOAST ====================
+    const TAB_TITLES = {
+      clients: 'База подопечных',
+      workouts: 'Программы и прогрессия',
+      tools: 'Инструменты в зале',
+      data: 'Аналитика и бэкапы'
+    };
+
+    function switchTab(tab) {
+      ['clients', 'workouts', 'tools', 'data'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          view.classList.remove('hidden');
+          nav.classList.remove('text-gray-400');
+          nav.classList.add('text-amber-500');
+        } else {
+          view.classList.add('hidden');
+          nav.classList.remove('text-amber-500');
+          nav.classList.add('text-gray-400');
+        }
+      });
+
+      document.getElementById('header-subtitle').textContent = TAB_TITLES[tab] || '';
+
+      if (tab === 'clients') renderClients();
+      if (tab === 'workouts') renderWorkoutsTab();
+      if (tab === 'tools') populateKbjuClientSelect();
+      if (tab === 'data') renderDataStats();
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, 2500);
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // ==================== 1. ВКЛАДКА: КЛИЕНТЫ ====================
+    function setClientFilter(mode) {
+      clientFilter = mode;
+      ['all', 'active', 'expiring', 'absent'].forEach(f => {
+        const btn = document.getElementById(`filter-${f}`);
+        if (f === mode) {
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-amber-500 text-[#0F1115]';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap bg-[#1A1D24] border border-[#282C37] text-gray-300 transition';
+        }
+      });
+      renderClients();
+    }
+
+    function renderClients() {
+      const query = document.getElementById('client-search').value.trim().toLowerCase();
+
+      let countActive = 0;
+      let countExpiring = 0;
+      let countAbsent = 0;
+
+      appState.clients.forEach(c => {
+        const subInfo = getClientSubInfo(c);
+        const vStats = getClientVisitStats(c);
+        if (subInfo.status === 'green' || subInfo.status === 'warning') countActive++;
+        if (subInfo.status === 'warning' || subInfo.status === 'danger') countExpiring++;
+        if (vStats.daysSinceLast !== null && vStats.daysSinceLast > 7) countAbsent++;
+      });
+
+      document.getElementById('count-all').textContent = appState.clients.length;
+      document.getElementById('count-active').textContent = countActive;
+      document.getElementById('count-expiring').textContent = countExpiring;
+      document.getElementById('count-absent').textContent = countAbsent;
+
+      const demoBanner = document.getElementById('demo-banner');
+      if (appState.isDemo && appState.clients.length > 0) demoBanner.classList.remove('hidden');
+      else demoBanner.classList.add('hidden');
+
+      const filtered = appState.clients.filter(c => {
+        const subInfo = getClientSubInfo(c);
+        const vStats = getClientVisitStats(c);
+
+        if (clientFilter === 'active' && !(subInfo.status === 'green' || subInfo.status === 'warning')) return false;
+        if (clientFilter === 'expiring' && !(subInfo.status === 'warning' || subInfo.status === 'danger')) return false;
+        if (clientFilter === 'absent' && !(vStats.daysSinceLast !== null && vStats.daysSinceLast > 7)) return false;
+
+        if (!query) return true;
+        return c.name.toLowerCase().includes(query) || (c.goal && c.goal.toLowerCase().includes(query));
+      });
+
+      const container = document.getElementById('clients-list');
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-8 text-center space-y-2">
+            <div class="text-3xl">🏋️‍♂️</div>
+            <div class="text-sm font-bold text-gray-200">Нет клиентов по выбранному фильтру</div>
+            <p class="text-xs text-gray-400">Измените фильтр или добавьте нового подопечного.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(c => {
+        const subInfo = getClientSubInfo(c);
+        const vStats = getClientVisitStats(c);
+
+        const badgeMap = {
+          green: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+          warning: 'bg-amber-500/20 text-amber-400 border-amber-500/40',
+          danger: 'bg-red-500/15 text-red-400 border-red-500/35',
+          none: 'bg-gray-500/15 text-gray-400 border-gray-500/30'
+        };
+        const badgeStyle = badgeMap[subInfo.status];
+
+        // Прогресс-бар абонемента
+        let progressBarHTML = '';
+        if (subInfo.hasSub && subInfo.sub) {
+          const pct = subInfo.isUnlimited
+            ? Math.max(0, Math.min(100, Math.round((subInfo.daysLeft / 30) * 100)))
+            : Math.max(0, Math.min(100, Math.round((subInfo.remaining / subInfo.total) * 100)));
+          const barColor = subInfo.status === 'danger' ? 'bg-red-500' : subInfo.status === 'warning' ? 'bg-amber-500' : 'bg-emerald-500';
+          progressBarHTML = `
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] text-gray-400">
+                <span>Абонемент: <strong class="text-gray-200">${escapeHTML(subInfo.sub.title)}</strong></span>
+                <span>до ${formatShortDate(subInfo.sub.endDate)} (${subInfo.daysLeft >= 0 ? subInfo.daysLeft + ' дн.' : 'истёк'})</span>
+              </div>
+              <div class="w-full h-1.5 bg-[#0F1115] rounded-full overflow-hidden">
+                <div class="h-full ${barColor} rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+            </div>`;
+        }
+
+        // Последний визит
+        let visitBadge = '<span class="text-gray-500">Визитов не было</span>';
+        if (vStats.lastVisitDate) {
+          const isAbsent = vStats.daysSinceLast > 7;
+          visitBadge = `<span class="${isAbsent ? 'text-red-400 font-bold' : 'text-gray-300'}">
+            Был(а): ${formatShortDate(vStats.lastVisitDate)} (${vStats.daysSinceLast === 0 ? 'сегодня' : vStats.daysSinceLast + ' дн. назад'})
+          </span>`;
+        }
+
+        return `
+          <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3 transition">
+            <!-- Шапка карточки -->
+            <div class="flex items-start justify-between gap-2 cursor-pointer" onclick="openClientDetail('${c.id}', 'overview')">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-extrabold text-white truncate">${escapeHTML(c.name)}</h3>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/25">
+                    ${escapeHTML(c.goal || 'ОФП')}
+                  </span>
+                  <span class="text-xs text-gray-400">
+                    Вес: <strong class="text-gray-200">${c.currentWeight || '—'}</strong> → ${c.targetWeight || '—'} кг
+                  </span>
+                </div>
+              </div>
+
+              <!-- Бейдж остатка занятий -->
+              <div class="px-2.5 py-1.5 rounded-xl border text-center shrink-0 ${badgeStyle}">
+                <div class="text-xs font-black leading-none">${subInfo.isUnlimited ? '∞' : subInfo.remaining}</div>
+                <div class="text-[10px] font-semibold mt-0.5">${subInfo.hasSub ? (subInfo.isUnlimited ? 'безлим' : 'ост.') : 'нет'}</div>
+              </div>
+            </div>
+
+            ${progressBarHTML}
+
+            <div class="flex items-center justify-between text-[11px] pt-0.5 border-t border-[#282C37]/60">
+              ${visitBadge}
+              <span class="text-gray-400">За 30 дн: <strong class="text-white">${vStats.visitsLast30}</strong> тр.</span>
+            </div>
+
+            <!-- Кнопки быстрых действий -->
+            <div class="grid grid-cols-4 gap-1.5">
+              <button onclick="openVisitModal('${c.id}')" class="bg-amber-500 hover:bg-amber-400 active:scale-95 py-2.5 rounded-xl text-xs font-extrabold text-[#0F1115] transition">
+                + Визит
+              </button>
+              <button onclick="openSubModal('${c.id}')" class="bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 py-2.5 rounded-xl text-xs font-bold text-amber-400 transition">
+                Абонемент
+              </button>
+              <button onclick="openClientDetail('${c.id}', 'progress')" class="bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 py-2.5 rounded-xl text-xs font-bold text-gray-200 transition">
+                Прогресс
+              </button>
+              <button onclick="openClientDetail('${c.id}', 'overview')" class="bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 py-2.5 rounded-xl text-xs font-bold text-gray-200 transition">
+                Карта →
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openClientModal(clientId = null) {
+      const form = document.getElementById('form-client');
+      form.reset();
+      document.getElementById('c-id').value = '';
+      document.getElementById('modal-client-title').textContent = clientId ? 'Редактировать клиента' : 'Новый клиент';
+      document.getElementById('c-start-date').value = todayISO();
+
+      if (clientId) {
+        const c = appState.clients.find(item => item.id === clientId);
+        if (c) {
+          document.getElementById('c-id').value = c.id;
+          document.getElementById('c-name').value = c.name || '';
+          document.getElementById('c-phone').value = c.phone || '';
+          document.getElementById('c-goal').value = c.goal || 'Набор массы';
+          document.getElementById('c-age').value = c.age || '';
+          document.getElementById('c-height').value = c.height || '';
+          document.getElementById('c-start-date').value = c.startDate || '';
+          document.getElementById('c-start-weight').value = c.startWeight || '';
+          document.getElementById('c-current-weight').value = c.currentWeight || '';
+          document.getElementById('c-target-weight').value = c.targetWeight || '';
+          document.getElementById('c-notes').value = c.notes || '';
+        }
+      }
+      document.getElementById('modal-client').classList.remove('hidden');
+    }
+
+    function saveClient(e) {
+      e.preventDefault();
+      const id = document.getElementById('c-id').value;
+      const name = document.getElementById('c-name').value.trim();
+      if (!name) return;
+
+      const payload = {
+        name,
+        phone: document.getElementById('c-phone').value.trim(),
+        goal: document.getElementById('c-goal').value,
+        age: Number(document.getElementById('c-age').value) || null,
+        height: Number(document.getElementById('c-height').value) || null,
+        startDate: document.getElementById('c-start-date').value || todayISO(),
+        startWeight: parseFloat(document.getElementById('c-start-weight').value) || null,
+        currentWeight: parseFloat(document.getElementById('c-current-weight').value) || null,
+        targetWeight: parseFloat(document.getElementById('c-target-weight').value) || null,
+        notes: document.getElementById('c-notes').value.trim()
+      };
+
+      if (id) {
+        const idx = appState.clients.findIndex(c => c.id === id);
+        if (idx !== -1) {
+          appState.clients[idx] = { ...appState.clients[idx], ...payload };
+        }
+        showToast('Карточка клиента обновлена');
+        if (activeDetailClientId === id) renderDetailContent();
+      } else {
+        const newClient = {
+          id: 'c_' + Date.now(),
+          ...payload,
+          kbju: null,
+          subscriptions: [],
+          visits: [],
+          measurements: payload.currentWeight ? [{
+            date: payload.startDate,
+            weight: payload.currentWeight,
+            note: 'Стартовый вес'
+          }] : [],
+          exerciseLogs: [],
+          workouts: []
+        };
+        appState.clients.unshift(newClient);
+        appState.selectedClientId = newClient.id;
+        showToast('Клиент добавлен');
+      }
+
+      saveState();
+      closeModal('modal-client');
+      renderClients();
+    }
+
+    // ==================== ДЕТАЛЬНАЯ КАРТОЧКА КЛИЕНТА (6 ВНУТРЕННИХ ТАБОВ) ====================
+    function openClientDetail(clientId, tab = 'overview') {
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+
+      activeDetailClientId = clientId;
+      activeDetailTab = tab;
+      selectedChartPointIndex = null;
+
+      // Инициализируем выбранное упражнение для графика прогресса
+      const uniqueEx = [...new Set((c.exerciseLogs || []).map(l => l.exerciseName))];
+      selectedProgressExercise = uniqueEx[0] || '';
+
+      document.getElementById('modal-client-detail').classList.remove('hidden');
+      switchDetailTab(tab);
+    }
+
+    function switchDetailTab(tab) {
+      activeDetailTab = tab;
+      selectedChartPointIndex = null;
+
+      ['overview', 'subs', 'visits', 'measurements', 'progress', 'program'].forEach(t => {
+        const btn = document.getElementById(`dtab-${t}`);
+        if (t === tab) {
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-500 text-[#0F1115] transition';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition';
+        }
+      });
+
+      renderDetailContent();
+    }
+
+    function renderDetailContent() {
+      const c = appState.clients.find(item => item.id === activeDetailClientId);
+      if (!c) return;
+
+      const subInfo = getClientSubInfo(c);
+      const dotColors = { green: 'bg-emerald-400', warning: 'bg-amber-400', danger: 'bg-red-500', none: 'bg-gray-500' };
+      document.getElementById('detail-name').textContent = c.name;
+      document.getElementById('detail-status-dot').className = `w-2.5 h-2.5 rounded-full shrink-0 ${dotColors[subInfo.status]}`;
+      document.getElementById('detail-meta').textContent = `${c.goal} • ${subInfo.label}`;
+      document.getElementById('detail-edit-btn').onclick = () => openClientModal(c.id);
+
+      const body = document.getElementById('detail-body');
+
+      if (activeDetailTab === 'overview') {
+        body.innerHTML = renderDetailOverview(c, subInfo);
+      } else if (activeDetailTab === 'subs') {
+        body.innerHTML = renderDetailSubs(c, subInfo);
+      } else if (activeDetailTab === 'visits') {
+        body.innerHTML = renderDetailVisits(c);
+      } else if (activeDetailTab === 'measurements') {
+        body.innerHTML = renderDetailMeasurements(c);
+      } else if (activeDetailTab === 'progress') {
+        body.innerHTML = renderDetailProgress(c);
+      } else if (activeDetailTab === 'program') {
+        body.innerHTML = renderDetailProgram(c);
+      }
+    }
+
+    // --- ТАБ 1: ОБЗОР ---
+    function renderDetailOverview(c, subInfo) {
+      const vStats = getClientVisitStats(c);
+      const waClean = (c.phone || '').replace(/[^\d]/g, '');
+      const mList = c.measurements || [];
+      const firstWeight = mList[0]?.weight ?? c.startWeight;
+      const lastWeight = mList[mList.length - 1]?.weight ?? c.currentWeight;
+      const weightDiff = (firstWeight != null && lastWeight != null) ? +(lastWeight - firstWeight).toFixed(1) : null;
+
+      return `
+        <!-- Быстрые действия в карте -->
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="openVisitModal('${c.id}')" class="bg-amber-500 text-[#0F1115] font-extrabold py-2.5 px-2 rounded-xl text-xs active:scale-95 transition">
+            + Визит
+          </button>
+          <button onclick="openSubModal('${c.id}')" class="bg-[#0F1115] border border-[#282C37] text-amber-400 font-bold py-2.5 px-2 rounded-xl text-xs active:scale-95 transition">
+            + Абонемент
+          </button>
+          <button onclick="openMeasurementModal('${c.id}')" class="bg-[#0F1115] border border-[#282C37] text-white font-bold py-2.5 px-2 rounded-xl text-xs active:scale-95 transition">
+            + Замер
+          </button>
+        </div>
+
+        <!-- Сводка ключевых показателей -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3">
+            <div class="text-[11px] text-gray-400">Активный абонемент</div>
+            <div class="text-sm font-black text-white mt-0.5">${subInfo.hasSub ? escapeHTML(subInfo.sub.title) : 'Не оформлен'}</div>
+            <div class="text-xs font-bold mt-0.5 ${subInfo.status === 'danger' ? 'text-red-400' : subInfo.status === 'warning' ? 'text-amber-400' : 'text-emerald-400'}">
+              ${subInfo.label}
+            </div>
+          </div>
+
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3">
+            <div class="text-[11px] text-gray-400">Посещаемость</div>
+            <div class="text-sm font-black text-white mt-0.5">${vStats.visitsLast30} за 30 дней</div>
+            <div class="text-xs text-gray-400 mt-0.5">
+              ${vStats.lastVisitDate ? `Последний: ${formatShortDate(vStats.lastVisitDate)}` : 'Нет визитов'}
+            </div>
+          </div>
+
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3">
+            <div class="text-[11px] text-gray-400">Динамика веса</div>
+            <div class="text-sm font-black text-white mt-0.5">
+              ${lastWeight ?? '—'} кг
+              ${weightDiff !== null ? `<span class="text-xs text-amber-400 ml-1">(${weightDiff > 0 ? '+' : ''}${weightDiff})</span>` : ''}
+            </div>
+            <div class="text-[11px] text-gray-400 mt-0.5">Цель: ${c.targetWeight ?? '—'} кг</div>
+          </div>
+
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3">
+            <div class="text-[11px] text-gray-400">Норма КБЖУ</div>
+            ${c.kbju
+              ? `<div class="text-sm font-black text-amber-400 mt-0.5">${c.kbju.kcal} ккал</div>
+                 <div class="text-[11px] text-gray-300">Б:${c.kbju.protein} Ж:${c.kbju.fat} У:${c.kbju.carbs}</div>`
+              : `<div class="text-xs text-gray-500 mt-1">Не рассчитано</div>`
+            }
+          </div>
+        </div>
+
+        <!-- Анкета и заметки -->
+        <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 space-y-2 text-xs">
+          <div class="flex justify-between text-gray-400">
+            <span>Возраст / Рост:</span>
+            <strong class="text-gray-200">${c.age || '—'} лет / ${c.height || '—'} см</strong>
+          </div>
+          <div class="flex justify-between text-gray-400">
+            <span>Дата старта:</span>
+            <strong class="text-gray-200">${formatShortDate(c.startDate)}</strong>
+          </div>
+          ${c.notes ? `
+            <div class="pt-2 border-t border-[#282C37] text-gray-300">
+              <span class="text-amber-400 font-bold">⚠️ Заметки тренера:</span> ${escapeHTML(c.notes)}
+            </div>` : ''}
+        </div>
+
+        <!-- Связь и удаление -->
+        <div class="flex gap-2">
+          ${waClean ? `
+            <a href="https://wa.me/${waClean}" target="_blank" rel="noopener" class="flex-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-bold py-3 rounded-xl text-xs text-center">
+              Написать в WhatsApp
+            </a>` : ''}
+          <button onclick="deleteClientConfirm('${c.id}')" class="px-4 py-3 rounded-xl border border-red-500/30 text-red-400 text-xs font-bold ${waClean ? '' : 'w-full'}">
+            Удалить клиента
+          </button>
+        </div>
+      `;
+    }
+
+    // --- ТАБ 2: АБОНЕМЕНТЫ ---
+    function renderDetailSubs(c, subInfo) {
+      const subs = [...(c.subscriptions || [])].reverse();
+      return `
+        <button onclick="openSubModal('${c.id}')" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3 rounded-xl text-xs shadow-lg shadow-amber-500/15 transition">
+          + Оформить / Продлить абонемент
+        </button>
+
+        ${subs.length === 0 ? `
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-6 text-center text-xs text-gray-400">
+            У клиента пока нет оформленных абонементов.
+          </div>
+        ` : subs.map((s, idx) => {
+          const isCurrent = idx === 0;
+          const isUnlim = s.total >= 900;
+          const rem = isUnlim ? '∞' : Math.max(0, s.total - s.used);
+          const daysLeft = daysBetween(todayISO(), s.endDate);
+          const payBadge = s.paymentStatus === 'paid'
+            ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">Оплачено (${s.price} ${s.currency})</span>`
+            : s.paymentStatus === 'partial'
+              ? `<span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30 font-bold">Частично: ${s.paidAmount}/${s.price} ${s.currency}</span>`
+              : `<span class="px-2 py-0.5 rounded bg-red-500/15 text-red-400 border border-red-500/30 font-bold">Долг: ${s.price} ${s.currency}</span>`;
+
+          return `
+            <div class="bg-[#0F1115] border ${isCurrent ? 'border-amber-500/50' : 'border-[#282C37]'} rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex items-start justify-between">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-extrabold text-white">${escapeHTML(s.title)}</span>
+                    ${isCurrent ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-[#0F1115]">ТЕКУЩИЙ</span>' : ''}
+                  </div>
+                  <div class="text-[11px] text-gray-400 mt-0.5">
+                    С ${formatShortDate(s.startDate)} по ${formatShortDate(s.endDate)}
+                    (${daysLeft >= 0 ? `ост. ${daysLeft} дн.` : 'срок истёк'})
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-base font-black text-amber-400">${isUnlim ? '∞' : `${rem} / ${s.total}`}</div>
+                  <div class="text-[10px] text-gray-400">остаток</div>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between text-[11px] pt-2 border-t border-[#282C37]">
+                ${payBadge}
+                <div class="flex items-center gap-2">
+                  ${s.paymentStatus !== 'paid' ? `
+                    <button onclick="markSubPaid('${c.id}', '${s.id}')" class="text-emerald-400 font-bold underline">Закрыть долг</button>
+                  ` : ''}
+                  <button onclick="deleteSubscription('${c.id}', '${s.id}')" class="text-gray-500 hover:text-red-400">Удалить</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    // --- ТАБ 3: ДАТЫ ПОСЕЩЕНИЙ ---
+    function renderDetailVisits(c) {
+      const vStats = getClientVisitStats(c);
+      return `
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-xl p-2.5">
+            <div class="text-lg font-black text-amber-400">${vStats.visitsLast30}</div>
+            <div class="text-[10px] text-gray-400">За 30 дней</div>
+          </div>
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-xl p-2.5">
+            <div class="text-lg font-black text-white">${vStats.totalVisits}</div>
+            <div class="text-[10px] text-gray-400">Всего визитов</div>
+          </div>
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-xl p-2.5">
+            <div class="text-sm font-black ${vStats.daysSinceLast > 7 ? 'text-red-400' : 'text-emerald-400'} mt-1">
+              ${vStats.daysSinceLast !== null ? (vStats.daysSinceLast === 0 ? 'Сегодня' : `${vStats.daysSinceLast} дн.`) : '—'}
+            </div>
+            <div class="text-[10px] text-gray-400">С посл. визита</div>
+          </div>
+        </div>
+
+        <button onclick="openVisitModal('${c.id}')" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3 rounded-xl text-xs transition">
+          + Отметить посещение
+        </button>
+
+        <div class="space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">Хронология посещений</div>
+          ${vStats.visits.length === 0 ? `
+            <p class="text-xs text-gray-500 bg-[#0F1115] p-4 rounded-xl text-center">Посещения ещё не отмечались.</p>
+          ` : vStats.visits.map(v => `
+            <div class="bg-[#0F1115] border border-[#282C37] rounded-xl p-3 flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-extrabold text-white">📅 ${formatShortDate(v.date)}</span>
+                  ${v.subId ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">-1 трен.</span>' : ''}
+                </div>
+                <div class="text-xs text-gray-400 mt-0.5">${escapeHTML(v.note || 'Тренировка по плану')}</div>
+              </div>
+              <button onclick="deleteVisit('${c.id}', '${v.id}')" class="px-2.5 py-1.5 rounded-lg bg-[#1A1D24] text-gray-400 hover:text-red-400 text-xs" title="Удалить отметку и вернуть тренировку">
+                ✕
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // --- ТАБ 4: РАСШИРЕННЫЕ ЗАМЕРЫ ---
+    function renderDetailMeasurements(c) {
+      const mList = [...(c.measurements || [])].sort((a, b) => a.date.localeCompare(b.date));
+      const first = mList[0] || null;
+      const latest = mList[mList.length - 1] || null;
+
+      function diffBadge(currVal, baseVal, unit = '') {
+        if (currVal == null || baseVal == null) return '';
+        const diff = +(currVal - baseVal).toFixed(1);
+        if (diff === 0) return `<span class="text-gray-500 text-[10px] ml-1">0</span>`;
+        const sign = diff > 0 ? '+' : '';
+        return `<span class="text-amber-400 text-[10px] font-bold ml-1">(${sign}${diff}${unit})</span>`;
+      }
+
+      let startToNowHTML = '';
+      if (first && latest && mList.length > 1) {
+        startToNowHTML = `
+          <div class="bg-gradient-to-br from-[#1f232c] to-[#12151b] border border-amber-500/35 rounded-2xl p-3.5 space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-xs font-extrabold text-amber-400">Сравнение: Старт → Сейчас</span>
+              <span class="text-[10px] text-gray-400">${formatShortDate(first.date)} → ${formatShortDate(latest.date)}</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs">
+              <div class="bg-[#0F1115] p-2 rounded-xl">
+                <div class="text-[10px] text-gray-400">Вес</div>
+                <div class="font-bold text-white">${latest.weight} кг ${diffBadge(latest.weight, first.weight)}</div>
+              </div>
+              <div class="bg-[#0F1115] p-2 rounded-xl">
+                <div class="text-[10px] text-gray-400">Талия</div>
+                <div class="font-bold text-white">${latest.waist ?? '—'} см ${diffBadge(latest.waist, first.waist)}</div>
+              </div>
+              <div class="bg-[#0F1115] p-2 rounded-xl">
+                <div class="text-[10px] text-gray-400">Грудь</div>
+                <div class="font-bold text-white">${latest.chest ?? '—'} см ${diffBadge(latest.chest, first.chest)}</div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      return `
+        <button onclick="openMeasurementModal('${c.id}')" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3 rounded-xl text-xs transition">
+          + Записать новый замер
+        </button>
+
+        ${startToNowHTML}
+
+        <div class="space-y-2.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-gray-400">История замеров (${mList.length})</div>
+          ${mList.length === 0 ? `<p class="text-xs text-gray-500 text-center py-4">Замеров пока нет.</p>` : mList.slice().reverse().map((m, idx, revArr) => {
+            const prev = revArr[idx + 1] || null;
+            return `
+              <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 text-xs space-y-2">
+                <div class="flex justify-between items-center border-b border-[#282C37] pb-2">
+                  <div>
+                    <span class="font-extrabold text-amber-400">${formatShortDate(m.date)}</span>
+                    ${m.bodyFat ? `<span class="text-[11px] text-gray-400 ml-2">Жир: ${m.bodyFat}%</span>` : ''}
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-black text-white">Вес: ${m.weight} кг ${prev ? diffBadge(m.weight, prev.weight) : ''}</span>
+                    <button onclick="deleteMeasurement('${c.id}', '${m.date}', ${m.weight})" class="text-gray-500 hover:text-red-400">✕</button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-gray-400">
+                  <div>Грудь: <strong class="text-gray-200">${m.chest ?? '—'}</strong> ${prev ? diffBadge(m.chest, prev.chest) : ''}</div>
+                  <div>Плечи: <strong class="text-gray-200">${m.shoulders ?? '—'}</strong> ${prev ? diffBadge(m.shoulders, prev.shoulders) : ''}</div>
+                  <div>Талия узк.: <strong class="text-gray-200">${m.waist ?? '—'}</strong> ${prev ? diffBadge(m.waist, prev.waist) : ''}</div>
+                  <div>По пупку: <strong class="text-gray-200">${m.navel ?? '—'}</strong> ${prev ? diffBadge(m.navel, prev.navel) : ''}</div>
+                  <div>Бёдра/таз: <strong class="text-gray-200">${m.hips ?? '—'}</strong> ${prev ? diffBadge(m.hips, prev.hips) : ''}</div>
+                  <div>Икры: <strong class="text-gray-200">${m.calves ?? '—'}</strong> ${prev ? diffBadge(m.calves, prev.calves) : ''}</div>
+                  <div>Бицепс Л/П: <strong class="text-gray-200">${m.bicepsL ?? '—'} / ${m.bicepsR ?? '—'}</strong></div>
+                  <div>Бедро Л/П: <strong class="text-gray-200">${m.thighL ?? '—'} / ${m.thighR ?? '—'}</strong></div>
+                </div>
+
+                ${m.note ? `<div class="text-[11px] text-gray-400 italic pt-1">💬 ${escapeHTML(m.note)}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // --- ТАБ 5: ПРОГРЕСС ПО ЗАМЕРАМ И УПРАЖНЕНИЯМ (SVG-ГРАФИКИ + PR) ---
+    function renderDetailProgress(c) {
+      const metrics = [
+        { key: 'weight', label: 'Вес (кг)' },
+        { key: 'waist', label: 'Талия (см)' },
+        { key: 'chest', label: 'Грудь (см)' },
+        { key: 'bicepsR', label: 'Бицепс (см)' },
+        { key: 'thighR', label: 'Бедро (см)' },
+        { key: 'shoulders', label: 'Плечи (см)' }
+      ];
+
+      const mSorted = [...(c.measurements || [])]
+        .filter(m => m[selectedProgressMetric] != null && !isNaN(m[selectedProgressMetric]))
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      const measChartPoints = mSorted.map(m => ({
+        date: m.date,
+        value: Number(m[selectedProgressMetric]),
+        subLabel: `${m[selectedProgressMetric]}`
+      }));
+
+      // Упражнения и личные рекорды
+      const logs = [...(c.exerciseLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
+      const uniqueExercises = [...new Set(logs.map(l => l.exerciseName))];
+      if (uniqueExercises.length > 0 && !uniqueExercises.includes(selectedProgressExercise)) {
+        selectedProgressExercise = uniqueExercises[0];
+      }
+
+      const exFiltered = logs.filter(l => l.exerciseName === selectedProgressExercise);
+      const exChartPoints = exFiltered.map(l => ({
+        date: l.date,
+        value: Number(l.weight),
+        e1rm: l.e1rm || calcEpley1RM(l.weight, l.reps),
+        subLabel: `${l.weight} кг × ${l.reps} (1ПМ: ${l.e1rm || calcEpley1RM(l.weight, l.reps)} кг)`
+      }));
+
+      // Таблица личных рекордов (PR) по всем упражнениям клиента
+      const prMap = {};
+      logs.forEach(l => {
+        const e1rm = l.e1rm || calcEpley1RM(l.weight, l.reps);
+        if (!prMap[l.exerciseName] || l.weight > prMap[l.exerciseName].weight || (l.weight === prMap[l.exerciseName].weight && l.reps > prMap[l.exerciseName].reps)) {
+          prMap[l.exerciseName] = { ...l, e1rm };
+        }
+      });
+      const prList = Object.values(prMap);
+
+      return `
+        <!-- БЛОК 1: ГРАФИК ЗАМЕРОВ -->
+        <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Динамика антропометрии</h4>
+          </div>
+
+          <!-- Переключатель метрик -->
+          <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+            ${metrics.map(m => `
+              <button onclick="setProgressMetric('${m.key}')"
+                class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition ${selectedProgressMetric === m.key
+                  ? 'bg-amber-500 text-[#0F1115]'
+                  : 'bg-[#1A1D24] text-gray-300 border border-[#282C37]'}">
+                ${m.label}
+              </button>
+            `).join('')}
+          </div>
+
+          ${buildSVGLineChart(measChartPoints, 'meas')}
+        </div>
+
+        <!-- БЛОК 2: ПРОГРЕСС В УПРАЖНЕНИЯХ -->
+        <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Рост рабочих весов</h4>
+            <button onclick="openManualExLogModal('${c.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-400 text-[11px] font-bold">
+              + Записать вес
+            </button>
+          </div>
+
+          ${uniqueExercises.length === 0 ? `
+            <p class="text-xs text-gray-500 py-3 text-center">Завершайте тренировки во вкладке «Тренировки» или добавьте результат вручную, чтобы увидеть график роста весов.</p>
+          ` : `
+            <select onchange="setProgressExercise(this.value)" class="w-full bg-[#1A1D24] border border-[#282C37] rounded-xl px-3 py-2 text-xs font-bold text-white outline-none">
+              ${uniqueExercises.map(exName => `
+                <option value="${escapeHTML(exName)}" ${exName === selectedProgressExercise ? 'selected' : ''}>${escapeHTML(exName)}</option>
+              `).join('')}
+            </select>
+
+            ${buildSVGLineChart(exChartPoints, 'ex')}
+          `}
+        </div>
+
+        <!-- БЛОК 3: ТАБЛИЦА ЛИЧНЫХ РЕКОРДОВ (PR) -->
+        <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 space-y-2.5">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-gray-400">🏆 Личные рекорды клиента (PR)</h4>
+          ${prList.length === 0 ? `
+            <p class="text-xs text-gray-500">Рекорды появятся после фиксации упражнений.</p>
+          ` : `
+            <div class="space-y-1.5">
+              ${prList.map(pr => `
+                <div class="bg-[#1A1D24] border border-[#282C37] rounded-xl px-3 py-2 flex items-center justify-between text-xs">
+                  <div>
+                    <div class="font-bold text-white">${escapeHTML(pr.exerciseName)}</div>
+                    <div class="text-[10px] text-gray-400">${formatShortDate(pr.date)} • Расч. 1ПМ: <span class="text-amber-400 font-bold">${pr.e1rm} кг</span></div>
+                  </div>
+                  <div class="text-right">
+                    <span class="text-sm font-black text-amber-400">${pr.weight} кг</span>
+                    <span class="text-[11px] text-gray-300">× ${pr.reps}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // Построитель чистого адаптивного SVG-графика с интерактивными точками
+    function buildSVGLineChart(points, chartType) {
+      if (!points || points.length === 0) {
+        return `<div class="h-36 flex items-center justify-center text-xs text-gray-500">Недостаточно данных для графика</div>`;
+      }
+
+      const values = points.map(p => p.value);
+      const minVal = Math.min(...values);
+      const maxVal = Math.max(...values);
+      const firstVal = values[0];
+      const lastVal = values[values.length - 1];
+      const totalDelta = +(lastVal - firstVal).toFixed(1);
+
+      const width = 320;
+      const height = 135;
+      const padX = 24;
+      const padY = 22;
+      const plotW = width - padX * 2;
+      const plotH = height - padY * 2;
+
+      const range = maxVal - minVal || 1;
+      const coords = points.map((p, i) => {
+        const x = points.length === 1 ? width / 2 : padX + (i / (points.length - 1)) * plotW;
+        const y = points.length === 1 ? height / 2 : padY + plotH - ((p.value - minVal) / range) * plotH;
+        return { ...p, x, y, index: i };
+      });
+
+      const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+      const areaPath = coords.length > 1
+        ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${height - 14} L ${coords[0].x.toFixed(1)} ${height - 14} Z`
+        : '';
+
+      const activePt = coords[coords.length - 1];
+
+      return `
+        <div class="space-y-2">
+          <!-- Мин / Макс / Дельта -->
+          <div class="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+            <div class="bg-[#1A1D24] rounded-lg py-1.5">
+              <span class="text-gray-400">Мин:</span> <strong class="text-white">${minVal}</strong>
+            </div>
+            <div class="bg-[#1A1D24] rounded-lg py-1.5">
+              <span class="text-gray-400">Макс:</span> <strong class="text-white">${maxVal}</strong>
+            </div>
+            <div class="bg-[#1A1D24] rounded-lg py-1.5">
+              <span class="text-gray-400">Дельта:</span>
+              <strong class="text-amber-400">${totalDelta > 0 ? '+' : ''}${totalDelta}</strong>
+            </div>
+          </div>
+
+          <div class="bg-[#14171D] border border-[#282C37] rounded-xl p-2">
+            <svg viewBox="0 0 ${width} ${height}" class="w-full h-36 overflow-visible">
+              <defs>
+                <linearGradient id="goldGrad_${chartType}" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#F59E0B" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#F59E0B" stop-opacity="0.0"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Горизонтальные направляющие -->
+              <line x1="${padX}" y1="${padY}" x2="${width - padX}" y2="${padY}" stroke="#282C37" stroke-dasharray="3 3" stroke-width="1"/>
+              <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" stroke="#282C37" stroke-dasharray="3 3" stroke-width="1"/>
+
+              ${areaPath ? `<path d="${areaPath}" fill="url(#goldGrad_${chartType})" />` : ''}
+              ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+
+              ${coords.map(pt => `
+                <g>
+                  <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.5" fill="#0F1115" stroke="#F59E0B" stroke-width="2.5" />
+                  <text x="${pt.x.toFixed(1)}" y="${(pt.y - 8).toFixed(1)}" text-anchor="middle" fill="#F3F4F6" font-size="9.5" font-weight="800">${pt.value}</text>
+                  <text x="${pt.x.toFixed(1)}" y="${height - 2}" text-anchor="middle" fill="#9CA3AF" font-size="8.5">${formatShortDate(pt.date).slice(0, 5)}</text>
+                </g>
+              `).join('')}
+            </svg>
+          </div>
+          ${activePt ? `<div class="text-[11px] text-gray-400 text-right">Последняя точка (${formatShortDate(activePt.date)}): <strong class="text-amber-400">${activePt.subLabel}</strong></div>` : ''}
+        </div>
+      `;
+    }
+
+    function setProgressMetric(metricKey) {
+      selectedProgressMetric = metricKey;
+      renderDetailContent();
+    }
+
+    function setProgressExercise(exName) {
+      selectedProgressExercise = exName;
+      renderDetailContent();
+    }
+
+    // --- ТАБ 6: ПРОГРАММА В КАРТОЧКЕ КЛИЕНТА ---
+    function renderDetailProgram(c) {
+      const days = c.workouts || [];
+      return `
+        <button onclick="closeModal('modal-client-detail'); goToClientWorkout('${c.id}')"
+          class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3 rounded-xl text-xs transition">
+          Открыть в конструкторе тренировок →
+        </button>
+
+        ${days.length === 0 ? `
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-6 text-center text-xs text-gray-400">
+            Программа тренировок ещё не составлена.
+          </div>
+        ` : days.map(d => `
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 space-y-2">
+            <div class="font-extrabold text-sm text-amber-400">${escapeHTML(d.name)}</div>
+            ${d.exercises.length === 0 ? `<div class="text-xs text-gray-500">Нет упражнений</div>` : d.exercises.map((ex, i) => `
+              <div class="flex justify-between items-center text-xs py-1 border-b border-[#282C37]/50 last:border-0">
+                <span class="text-gray-200">${i + 1}. ${escapeHTML(ex.name)}</span>
+                <span class="font-bold text-gray-300 shrink-0 ml-2">${ex.sets}×${ex.reps} • <span class="text-amber-400">${ex.weight} кг</span></span>
+              </div>
+            `).join('')}
+          </div>
+        `).join('')}
+      `;
+    }
+
+    // ==================== МОДАЛКИ: АБОНЕМЕНТЫ, ВИЗИТЫ, ЗАМЕРЫ, ПРОГРЕСС ====================
+    function openSubModal(clientId) {
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+      document.getElementById('sub-client-id').value = clientId;
+      document.getElementById('sub-modal-client-name').textContent = c.name;
+      document.getElementById('sub-start').value = todayISO();
+      selectSubPreset('12 занятий', 12, 30);
+      document.getElementById('sub-payment-status').value = 'paid';
+      toggleSubPaidInput();
+      document.getElementById('modal-sub').classList.remove('hidden');
+    }
+
+    let currentPresetDuration = 30;
+    function selectSubPreset(title, total, durationDays) {
+      currentPresetDuration = durationDays;
+      document.getElementById('sub-title').value = title;
+      document.getElementById('sub-total').value = total;
+      autoUpdateSubEndDate();
+
+      document.querySelectorAll('.sub-preset-btn').forEach(btn => {
+        if (btn.textContent.includes(title.split(' ')[0])) {
+          btn.className = 'sub-preset-btn bg-amber-500/15 border border-amber-500 p-2.5 rounded-xl text-left transition';
+        } else {
+          btn.className = 'sub-preset-btn bg-[#0F1115] border border-[#282C37] hover:border-amber-500 p-2.5 rounded-xl text-left transition';
+        }
+      });
+    }
+
+    function autoUpdateSubEndDate() {
+      const start = document.getElementById('sub-start').value || todayISO();
+      document.getElementById('sub-end').value = addDaysISO(start, currentPresetDuration);
+    }
+
+    function toggleSubPaidInput() {
+      const st = document.getElementById('sub-payment-status').value;
+      const wrap = document.getElementById('sub-paid-amount-wrap');
+      if (st === 'partial') wrap.classList.remove('hidden');
+      else wrap.classList.add('hidden');
+    }
+
+    function saveSubscription(e) {
+      e.preventDefault();
+      const clientId = document.getElementById('sub-client-id').value;
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+
+      const price = parseFloat(document.getElementById('sub-price').value) || 0;
+      const payStatus = document.getElementById('sub-payment-status').value;
+      const paidAmount = payStatus === 'paid' ? price : (payStatus === 'partial' ? (parseFloat(document.getElementById('sub-paid-amount').value) || 0) : 0);
+
+      const newSub = {
+        id: 'sub_' + Date.now(),
+        title: document.getElementById('sub-title').value.trim() || 'Абонемент',
+        total: Math.max(1, parseInt(document.getElementById('sub-total').value, 10) || 8),
+        used: 0,
+        startDate: document.getElementById('sub-start').value || todayISO(),
+        endDate: document.getElementById('sub-end').value || addDaysISO(todayISO(), 30),
+        price,
+        paidAmount,
+        currency: document.getElementById('sub-currency').value,
+        paymentStatus: payStatus
+      };
+
+      if (!Array.isArray(c.subscriptions)) c.subscriptions = [];
+      c.subscriptions.push(newSub);
+
+      saveState();
+      closeModal('modal-sub');
+      renderClients();
+      if (activeDetailClientId === clientId && !document.getElementById('modal-client-detail').classList.contains('hidden')) {
+        renderDetailContent();
+      }
+      showToast(`Абонемент «${newSub.title}» активирован`);
+    }
+
+    function markSubPaid(clientId, subId) {
+      const c = appState.clients.find(item => item.id === clientId);
+      const s = c?.subscriptions?.find(item => item.id === subId);
+      if (!s) return;
+      s.paymentStatus = 'paid';
+      s.paidAmount = s.price;
+      saveState();
+      renderDetailContent();
+      renderClients();
+      showToast('Оплата отмечена полностью');
+    }
+
+    function deleteSubscription(clientId, subId) {
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+      c.subscriptions = c.subscriptions.filter(s => s.id !== subId);
+      saveState();
+      renderDetailContent();
+      renderClients();
+      showToast('Абонемент удалён');
+    }
+
+    // --- ВИЗИТЫ ---
+    function openVisitModal(clientId) {
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+      const subInfo = getClientSubInfo(c);
+
+      document.getElementById('visit-client-id').value = clientId;
+      document.getElementById('visit-modal-client-name').textContent = c.name;
+      document.getElementById('visit-date').value = todayISO();
+      document.getElementById('visit-note').value = '';
+
+      const deductBox = document.getElementById('visit-deduct');
+      const hint = document.getElementById('visit-sub-hint');
+      if (subInfo.hasSub && (subInfo.isUnlimited || subInfo.remaining > 0)) {
+        deductBox.checked = true;
+        deductBox.disabled = false;
+        hint.textContent = `Активный: ${subInfo.sub.title} (${subInfo.label})`;
+      } else {
+        deductBox.checked = false;
+        deductBox.disabled = true;
+        hint.textContent = 'Нет активных занятий для списания (разовый визит)';
+      }
+
+      document.getElementById('modal-visit').classList.remove('hidden');
+    }
+
+    function saveVisit(e) {
+      e.preventDefault();
+      const clientId = document.getElementById('visit-client-id').value;
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+
+      const date = document.getElementById('visit-date').value || todayISO();
+      const note = document.getElementById('visit-note').value.trim();
+      const shouldDeduct = document.getElementById('visit-deduct').checked;
+
+      let linkedSubId = null;
+      if (shouldDeduct && c.subscriptions?.length > 0) {
+        const lastSub = c.subscriptions[c.subscriptions.length - 1];
+        if (lastSub.total >= 900 || lastSub.used < lastSub.total) {
+          lastSub.used += 1;
+          linkedSubId = lastSub.id;
+        }
+      }
+
+      if (!Array.isArray(c.visits)) c.visits = [];
+      c.visits.push({
+        id: 'v_' + Date.now(),
+        date,
+        note,
+        subId: linkedSubId
+      });
+
+      saveState();
+      closeModal('modal-visit');
+      renderClients();
+      if (activeDetailClientId === clientId && !document.getElementById('modal-client-detail').classList.contains('hidden')) {
+        renderDetailContent();
+      }
+      showToast(`✅ Визит записан (${formatShortDate(date)})`);
+    }
+
+    function deleteVisit(clientId, visitId) {
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+      const visit = c.visits.find(v => v.id === visitId);
+      if (!visit) return;
+
+      // Возвращаем занятие в абонемент, если оно было списано
+      if (visit.subId) {
+        const sub = c.subscriptions.find(s => s.id === visit.subId);
+        if (sub && sub.used > 0) sub.used -= 1;
+      }
+
+      c.visits = c.visits.filter(v => v.id !== visitId);
+      saveState();
+      renderDetailContent();
+      renderClients();
+      showToast('Запись визита удалена, занятие возвращено');
+    }
+
+    // --- РАСШИРЕННЫЕ ЗАМЕРЫ ---
+    function openMeasurementModal(clientId) {
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+      document.getElementById('meas-client-id').value = clientId;
+      document.getElementById('meas-modal-client-name').textContent = c.name;
+      document.getElementById('meas-date').value = todayISO();
+      document.getElementById('meas-weight').value = c.currentWeight || '';
+      ['meas-bodyfat', 'meas-chest', 'meas-shoulders', 'meas-waist', 'meas-navel', 'meas-hips', 'meas-calves', 'meas-biceps-l', 'meas-biceps-r', 'meas-thigh-l', 'meas-thigh-r', 'meas-note'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('modal-measurement').classList.remove('hidden');
+    }
+
+    function saveMeasurement(e) {
+      e.preventDefault();
+      const clientId = document.getElementById('meas-client-id').value;
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+
+      const weight = parseFloat(document.getElementById('meas-weight').value);
+      if (!weight) return;
+
+      const numOrNull = (id) => {
+        const val = parseFloat(document.getElementById(id).value);
+        return isNaN(val) ? null : val;
+      };
+
+      const entry = {
+        date: document.getElementById('meas-date').value || todayISO(),
+        weight,
+        bodyFat: numOrNull('meas-bodyfat'),
+        chest: numOrNull('meas-chest'),
+        shoulders: numOrNull('meas-shoulders'),
+        waist: numOrNull('meas-waist'),
+        navel: numOrNull('meas-navel'),
+        hips: numOrNull('meas-hips'),
+        calves: numOrNull('meas-calves'),
+        bicepsL: numOrNull('meas-biceps-l'),
+        bicepsR: numOrNull('meas-biceps-r'),
+        thighL: numOrNull('meas-thigh-l'),
+        thighR: numOrNull('meas-thigh-r'),
+        note: document.getElementById('meas-note').value.trim()
+      };
+
+      if (!Array.isArray(c.measurements)) c.measurements = [];
+      c.measurements.push(entry);
+      c.measurements.sort((a, b) => a.date.localeCompare(b.date));
+      c.currentWeight = c.measurements[c.measurements.length - 1].weight;
+
+      saveState();
+      closeModal('modal-measurement');
+      renderClients();
+      if (activeDetailClientId === clientId) renderDetailContent();
+      showToast('Замер успешно сохранён');
+    }
+
+    function deleteMeasurement(clientId, date, weight) {
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+      const idx = c.measurements.findIndex(m => m.date === date && m.weight === weight);
+      if (idx !== -1) c.measurements.splice(idx, 1);
+      if (c.measurements.length > 0) {
+        c.currentWeight = c.measurements[c.measurements.length - 1].weight;
+      }
+      saveState();
+      renderDetailContent();
+      renderClients();
+      showToast('Замер удалён');
+    }
+
+    // --- РУЧНАЯ ЗАПИСЬ ПРОГРЕССА В УПРАЖНЕНИИ ---
+    function openManualExLogModal(clientId) {
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+      document.getElementById('exlog-client-id').value = clientId;
+      document.getElementById('exlog-date').value = todayISO();
+      document.getElementById('exlog-name').value = selectedProgressExercise || '';
+      document.getElementById('exlog-weight').value = '';
+      document.getElementById('exlog-reps').value = 8;
+
+      const existingNames = [...new Set([
+        ...(c.exerciseLogs || []).map(l => l.exerciseName),
+        'Жим штанги лёжа', 'Приседания со штангой', 'Становая тяга', 'Тяга верхнего блока', 'Жим гантелей на наклонной', 'Ягодичный мост в Смите'
+      ])];
+      document.getElementById('exlog-suggestions').innerHTML = existingNames.map(n => `<option value="${escapeHTML(n)}">`).join('');
+
+      document.getElementById('modal-ex-log').classList.remove('hidden');
+    }
+
+    function saveManualExerciseLog(e) {
+      e.preventDefault();
+      const clientId = document.getElementById('exlog-client-id').value;
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+
+      const exerciseName = document.getElementById('exlog-name').value.trim();
+      const date = document.getElementById('exlog-date').value || todayISO();
+      const weight = parseFloat(document.getElementById('exlog-weight').value) || 0;
+      const reps = parseInt(document.getElementById('exlog-reps').value, 10) || 1;
+
+      if (!exerciseName || weight <= 0) return;
+
+      if (!Array.isArray(c.exerciseLogs)) c.exerciseLogs = [];
+      c.exerciseLogs.push({
+        id: 'el_' + Date.now(),
+        exerciseName,
+        date,
+        weight,
+        reps,
+        e1rm: calcEpley1RM(weight, reps)
+      });
+
+      selectedProgressExercise = exerciseName;
+      saveState();
+      closeModal('modal-ex-log');
+      renderDetailContent();
+      showToast(`Записано: ${exerciseName} — ${weight} кг × ${reps}`);
+    }
+
+    // ==================== 2. ВКЛАДКА: ТРЕНИРОВКИ И СПЛИТЫ ====================
+    function goToClientWorkout(clientId) {
+      appState.selectedClientId = clientId;
+      const client = appState.clients.find(c => c.id === clientId);
+      appState.selectedDayId = client?.workouts?.[0]?.id || null;
+      saveState();
+      switchTab('workouts');
+    }
+
+    function renderWorkoutsTab() {
+      const select = document.getElementById('workout-client-select');
+      if (appState.clients.length === 0) {
+        select.innerHTML = `<option value="">Сначала добавьте клиента</option>`;
+        document.getElementById('workout-client-goal').textContent = '';
+        document.getElementById('workout-days-tabs').innerHTML = '';
+        document.getElementById('workout-day-content').innerHTML = `
+          <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-6 text-center text-xs text-gray-400">
+            Добавьте клиента во вкладке «Клиенты», чтобы составить ему программу тренировок.
+          </div>`;
+        return;
+      }
+
+      if (!appState.selectedClientId || !appState.clients.some(c => c.id === appState.selectedClientId)) {
+        appState.selectedClientId = appState.clients[0].id;
+      }
+
+      select.innerHTML = appState.clients.map(c =>
+        `<option value="${c.id}" ${c.id === appState.selectedClientId ? 'selected' : ''}>${escapeHTML(c.name)}</option>`
+      ).join('');
+
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      document.getElementById('workout-client-goal').textContent = client.goal || '';
+
+      const days = client.workouts || [];
+      if (days.length > 0 && (!appState.selectedDayId || !days.some(d => d.id === appState.selectedDayId))) {
+        appState.selectedDayId = days[0].id;
+      }
+
+      const tabsEl = document.getElementById('workout-days-tabs');
+      if (days.length === 0) {
+        tabsEl.innerHTML = '';
+        document.getElementById('workout-day-content').innerHTML = `
+          <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-6 text-center space-y-2">
+            <div class="text-2xl">📋</div>
+            <div class="text-sm font-bold text-white">Программа пока пуста</div>
+            <p class="text-xs text-gray-400">Нажмите «+ Новый день / сплит» или выберите готовый шаблон сверху.</p>
+          </div>`;
+        return;
+      }
+
+      tabsEl.innerHTML = days.map(d => {
+        const active = d.id === appState.selectedDayId;
+        return `
+          <button onclick="selectWorkoutDay('${d.id}')"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition shrink-0 ${active ? 'bg-amber-500 text-[#0F1115]' : 'bg-[#1A1D24] border border-[#282C37] text-gray-300'}">
+            ${escapeHTML(d.name)}
+          </button>`;
+      }).join('');
+
+      const currentDay = days.find(d => d.id === appState.selectedDayId);
+      if (!currentDay) return;
+
+      const exercisesHTML = currentDay.exercises.length === 0
+        ? `<div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-5 text-center text-xs text-gray-400">В этом дне пока нет упражнений. Нажмите «+ Упражнение».</div>`
+        : currentDay.exercises.map(ex => {
+          const setsCount = Number(ex.sets || 3);
+          const comp = Array.isArray(ex.completedSets) ? ex.completedSets : new Array(setsCount).fill(false);
+
+          const setButtons = Array.from({ length: setsCount }).map((_, idx) => {
+            const done = !!comp[idx];
+            return `
+              <button onclick="toggleExerciseSet('${ex.id}', ${idx})"
+                class="h-10 rounded-xl font-extrabold text-xs border transition active:scale-95 flex items-center justify-center ${done
+                  ? 'bg-emerald-500 text-[#0F1115] border-emerald-400'
+                  : 'bg-[#0F1115] text-gray-300 border-[#282C37] hover:border-amber-500'}">
+                ${done ? '✓ ' + (idx + 1) : (idx + 1)}
+              </button>`;
+          }).join('');
+
+          return `
+            <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h4 class="text-sm font-extrabold text-white">${escapeHTML(ex.name)}</h4>
+                  <div class="flex flex-wrap items-center gap-2 mt-1 text-xs">
+                    <span class="text-gray-300 font-semibold">${setsCount} × ${escapeHTML(ex.reps)}</span>
+                    <span class="text-gray-600">•</span>
+                    <span class="text-amber-400 font-bold">Рекорд: ${ex.bestWeight || ex.weight || 0} кг</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button onclick="openExerciseModal('${ex.id}')" class="p-2 rounded-lg bg-[#0F1115] text-gray-400 hover:text-white text-xs">✎</button>
+                  <button onclick="deleteExercise('${ex.id}')" class="p-2 rounded-lg bg-[#0F1115] text-gray-500 hover:text-red-400 text-xs">✕</button>
+                </div>
+              </div>
+
+              ${ex.note ? `<div class="text-xs text-gray-400 bg-[#0F1115] px-3 py-1.5 rounded-lg border border-[#282C37]/70">💬 ${escapeHTML(ex.note)}</div>` : ''}
+
+              <div class="flex items-center justify-between bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2">
+                <span class="text-xs text-gray-400 font-medium">Рабочий вес:</span>
+                <div class="flex items-center gap-2">
+                  <button onclick="adjustExerciseWeight('${ex.id}', -2.5)" class="w-8 h-8 rounded-lg bg-[#1A1D24] border border-[#282C37] font-bold text-gray-200 active:scale-95">-2.5</button>
+                  <span class="text-sm font-black text-amber-400 min-w-[54px] text-center">${ex.weight} кг</span>
+                  <button onclick="adjustExerciseWeight('${ex.id}', 2.5)" class="w-8 h-8 rounded-lg bg-[#1A1D24] border border-[#282C37] font-bold text-amber-400 active:scale-95">+2.5</button>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <div class="flex justify-between text-[11px] text-gray-400">
+                  <span>Подходы (нажмите для отметки):</span>
+                  <button onclick="setTimerPreset(90); switchTab('tools'); toggleTimer();" class="text-amber-400 font-semibold">⏱ Таймер 90с</button>
+                </div>
+                <div class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                  ${setButtons}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      document.getElementById('workout-day-content').innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="openExerciseModal()" class="flex-1 bg-[#1A1D24] border border-amber-500/50 hover:bg-[#1f232b] active:scale-95 text-amber-400 font-extrabold py-3 px-3 rounded-xl text-xs flex items-center justify-center gap-1 transition">
+            <span>+ Упражнение</span>
+          </button>
+          <button onclick="copyWorkoutForWhatsApp()" class="bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 active:scale-95 text-emerald-400 font-bold py-3 px-3 rounded-xl text-xs flex items-center justify-center gap-1 transition">
+            <span>📋 WhatsApp</span>
+          </button>
+          <button onclick="deleteCurrentWorkoutDay()" class="bg-[#1A1D24] border border-[#282C37] text-gray-400 hover:text-red-400 py-3 px-3 rounded-xl text-xs" title="Удалить день">
+            🗑
+          </button>
+        </div>
+
+        <div class="space-y-3">${exercisesHTML}</div>
+
+        ${currentDay.exercises.length > 0 ? `
+          <div class="pt-2">
+            <button onclick="completeAndSaveWorkout()" class="w-full bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 active:scale-95 text-[#0F1115] font-black py-4 px-4 rounded-2xl text-sm shadow-lg shadow-amber-500/25 transition">
+              ✅ Завершить и сохранить тренировку
+            </button>
+            <p class="text-[11px] text-gray-400 text-center mt-1.5">
+              Запишет дату посещения, спишет 1 тренировку с абонемента и обновит графики весов
+            </p>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    // Автоматическая фиксация тренировки, визита, списания абонемента и прогресса весов
+    function completeAndSaveWorkout() {
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      const day = client?.workouts?.find(d => d.id === appState.selectedDayId);
+      if (!client || !day) return;
+
+      const today = todayISO();
+
+      // 1. Записываем выполненные упражнения в историю прогресса (если отмечен хотя бы 1 подход или все упражнения дня)
+      const anyChecked = day.exercises.some(ex => Array.isArray(ex.completedSets) && ex.completedSets.some(Boolean));
+      const targetExercises = anyChecked
+        ? day.exercises.filter(ex => Array.isArray(ex.completedSets) && ex.completedSets.some(Boolean))
+        : day.exercises;
+
+      if (!Array.isArray(client.exerciseLogs)) client.exerciseLogs = [];
+
+      targetExercises.forEach((ex, idx) => {
+        const parsedReps = parseInt(String(ex.reps).split('-')[0], 10) || 10;
+        const w = parseFloat(ex.weight) || 0;
+        if (w > 0) {
+          client.exerciseLogs.push({
+            id: `el_${Date.now()}_${idx}`,
+            exerciseName: ex.name,
+            date: today,
+            weight: w,
+            reps: parsedReps,
+            e1rm: calcEpley1RM(w, parsedReps)
+          });
+        }
+      });
+
+      // Сбрасываем галочки подходов для следующей тренировки
+      day.exercises.forEach(ex => {
+        ex.completedSets = new Array(Number(ex.sets || 3)).fill(false);
+      });
+
+      // 2. Списываем 1 занятие с активного абонемента
+      let linkedSubId = null;
+      if (client.subscriptions?.length > 0) {
+        const lastSub = client.subscriptions[client.subscriptions.length - 1];
+        if (lastSub.total >= 900 || lastSub.used < lastSub.total) {
+          lastSub.used += 1;
+          linkedSubId = lastSub.id;
+        }
+      }
+
+      // 3. Записываем дату посещения
+      if (!Array.isArray(client.visits)) client.visits = [];
+      client.visits.push({
+        id: 'v_' + Date.now(),
+        date: today,
+        note: `Выполнено: ${day.name}`,
+        subId: linkedSubId
+      });
+
+      saveState();
+      renderWorkoutsTab();
+      showToast(`🔥 Тренировка сохранена! Визит и веса зафиксированы`);
+    }
+
+    function onWorkoutClientChange() {
+      appState.selectedClientId = document.getElementById('workout-client-select').value;
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      appState.selectedDayId = client?.workouts?.[0]?.id || null;
+      saveState();
+      renderWorkoutsTab();
+    }
+
+    function selectWorkoutDay(dayId) {
+      appState.selectedDayId = dayId;
+      saveState();
+      renderWorkoutsTab();
+    }
+
+    function openAddDayModal() {
+      if (!appState.selectedClientId) {
+        showToast('Сначала выберите клиента');
+        return;
+      }
+      document.getElementById('new-day-name').value = '';
+      document.getElementById('modal-add-day').classList.remove('hidden');
+    }
+
+    function createWorkoutDay() {
+      const name = document.getElementById('new-day-name').value.trim();
+      if (!name) return;
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      if (!client) return;
+      if (!Array.isArray(client.workouts)) client.workouts = [];
+
+      const newDay = { id: 'day_' + Date.now(), name, exercises: [] };
+      client.workouts.push(newDay);
+      appState.selectedDayId = newDay.id;
+      saveState();
+      closeModal('modal-add-day');
+      renderWorkoutsTab();
+      showToast('Тренировочный день создан');
+    }
+
+    function deleteCurrentWorkoutDay() {
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      if (!client || !appState.selectedDayId) return;
+      openConfirmDialog('Удалить тренировочный день?', 'Все упражнения внутри этого дня будут удалены.', () => {
+        client.workouts = client.workouts.filter(d => d.id !== appState.selectedDayId);
+        appState.selectedDayId = client.workouts[0]?.id || null;
+        saveState();
+        renderWorkoutsTab();
+        showToast('День удалён');
+      });
+    }
+
+    function openTemplateModal() {
+      if (!appState.selectedClientId) {
+        showToast('Сначала выберите клиента');
+        return;
+      }
+      document.getElementById('modal-templates').classList.remove('hidden');
+    }
+
+    function applyWorkoutTemplate(type) {
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      if (!client) return;
+      if (!Array.isArray(client.workouts)) client.workouts = [];
+
+      const now = Date.now();
+      const templates = {
+        fullbody: [
+          {
+            id: `d_${now}_1`, name: 'Фулбоди A',
+            exercises: [
+              { id: `e_${now}_1`, name: 'Приседания со штангой', sets: 4, reps: '10-12', weight: 40, bestWeight: 40, note: 'Контроль колен, спина нейтральна', completedSets: [false, false, false, false] },
+              { id: `e_${now}_2`, name: 'Жим гантелей на наклонной 30°', sets: 3, reps: '10-12', weight: 16, bestWeight: 16, note: 'Темп 3-1-1', completedSets: [false, false, false] },
+              { id: `e_${now}_3`, name: 'Тяга горизонтального блока', sets: 3, reps: '12', weight: 35, bestWeight: 35, note: 'Сведение лопаток', completedSets: [false, false, false] }
+            ]
+          },
+          {
+            id: `d_${now}_2`, name: 'Фулбоди B',
+            exercises: [
+              { id: `e_${now}_4`, name: 'Румынская тяга с гантелями', sets: 4, reps: '10-12', weight: 20, bestWeight: 20, note: 'Таз назад, спина прямая', completedSets: [false, false, false, false] },
+              { id: `e_${now}_5`, name: 'Тяга верхнего блока', sets: 3, reps: '12', weight: 40, bestWeight: 40, note: 'Без раскачки корпуса', completedSets: [false, false, false] },
+              { id: `e_${now}_6`, name: 'Жим гантелей сидя на плечи', sets: 3, reps: '10-12', weight: 12, bestWeight: 12, note: 'Отдых 90 сек', completedSets: [false, false, false] }
+            ]
+          }
+        ],
+        upperlower: [
+          {
+            id: `d_${now}_3`, name: 'Верх тела (Upper)',
+            exercises: [
+              { id: `e_${now}_7`, name: 'Жим штанги лёжа', sets: 4, reps: '8-10', weight: 60, bestWeight: 60, note: 'Мост, лопатки сведены', completedSets: [false, false, false, false] },
+              { id: `e_${now}_8`, name: 'Подтягивания / Гравитрон', sets: 4, reps: '8-12', weight: 50, bestWeight: 50, note: 'Полная амплитуда', completedSets: [false, false, false, false] },
+              { id: `e_${now}_9`, name: 'Махи гантелями в стороны', sets: 4, reps: '15', weight: 10, bestWeight: 10, note: 'Отдых 60с', completedSets: [false, false, false, false] }
+            ]
+          },
+          {
+            id: `d_${now}_4`, name: 'Низ тела (Lower)',
+            exercises: [
+              { id: `e_${now}_10`, name: 'Жим ногами в тренажёре', sets: 4, reps: '12', weight: 100, bestWeight: 100, note: 'Не выключать колени вверху', completedSets: [false, false, false, false] },
+              { id: `e_${now}_11`, name: 'Сгибание ног лёжа', sets: 3, reps: '12-15', weight: 30, bestWeight: 30, note: 'Таз прижат к скамье', completedSets: [false, false, false] }
+            ]
+          }
+        ],
+        ppl: [
+          {
+            id: `d_${now}_5`, name: 'Толкай (Грудь/Плечи/Трицепс)',
+            exercises: [
+              { id: `e_${now}_12`, name: 'Жим гантелей на наклонной', sets: 4, reps: '8-10', weight: 24, bestWeight: 24, note: 'RPE 8', completedSets: [false, false, false, false] },
+              { id: `e_${now}_13`, name: 'Разгибания на трицепс в блоке', sets: 3, reps: '12-15', weight: 25, bestWeight: 25, note: 'Локти прижаты', completedSets: [false, false, false] }
+            ]
+          },
+          {
+            id: `d_${now}_6`, name: 'Тяни (Спина/Бицепс)',
+            exercises: [
+              { id: `e_${now}_14`, name: 'Тяга штанги в наклоне', sets: 4, reps: '8-10', weight: 50, bestWeight: 50, note: 'Поясница под контролем', completedSets: [false, false, false, false] },
+              { id: `e_${now}_15`, name: 'Подъём EZ-штанги на бицепс', sets: 3, reps: '10-12', weight: 25, bestWeight: 25, note: 'Без читинга', completedSets: [false, false, false] }
+            ]
+          },
+          {
+            id: `d_${now}_7`, name: 'Ноги (Квадрицепс/Ягодицы)',
+            exercises: [
+              { id: `e_${now}_16`, name: 'Приседания со штангой', sets: 4, reps: '8-10', weight: 70, bestWeight: 70, note: 'Отдых 2-3 мин', completedSets: [false, false, false, false] },
+              { id: `e_${now}_17`, name: 'Разгибания ног сидя', sets: 3, reps: '15', weight: 40, bestWeight: 40, note: 'Жжение в пике', completedSets: [false, false, false] }
+            ]
+          }
+        ],
+        split4: [
+          {
+            id: `d_${now}_8`, name: 'День 1 — Грудь',
+            exercises: [
+              { id: `e_${now}_18`, name: 'Жим штанги лёжа', sets: 4, reps: '8', weight: 70, bestWeight: 70, note: 'База', completedSets: [false, false, false, false] },
+              { id: `e_${now}_19`, name: 'Сведения в кроссовере', sets: 3, reps: '15', weight: 15, bestWeight: 15, note: 'Пиковое сокращение', completedSets: [false, false, false] }
+            ]
+          },
+          {
+            id: `d_${now}_9`, name: 'День 2 — Спина',
+            exercises: [
+              { id: `e_${now}_20`, name: 'Тяга верхнего блока', sets: 4, reps: '10', weight: 55, bestWeight: 55, note: '', completedSets: [false, false, false, false] }
+            ]
+          },
+          {
+            id: `d_${now}_10`, name: 'День 3 — Ноги',
+            exercises: [
+              { id: `e_${now}_21`, name: 'Приседания со штангой', sets: 4, reps: '8', weight: 80, bestWeight: 80, note: '', completedSets: [false, false, false, false] }
+            ]
+          },
+          {
+            id: `d_${now}_11`, name: 'День 4 — Плечи и Руки',
+            exercises: [
+              { id: `e_${now}_22`, name: 'Жим гантелей сидя', sets: 4, reps: '10', weight: 18, bestWeight: 18, note: '', completedSets: [false, false, false, false] }
+            ]
+          }
+        ]
+      };
+
+      const added = templates[type] || [];
+      client.workouts.push(...added);
+      appState.selectedDayId = added[0]?.id || appState.selectedDayId;
+      saveState();
+      closeModal('modal-templates');
+      renderWorkoutsTab();
+      showToast('Шаблон добавлен в программу');
+    }
+
+    function openExerciseModal(exId = null) {
+      document.getElementById('ex-id').value = '';
+      document.getElementById('modal-ex-title').textContent = exId ? 'Редактировать упражнение' : 'Добавить упражнение';
+      document.getElementById('ex-name').value = '';
+      document.getElementById('ex-sets').value = 4;
+      document.getElementById('ex-reps').value = '10-12';
+      document.getElementById('ex-weight').value = 20;
+      document.getElementById('ex-note').value = '';
+
+      if (exId) {
+        const client = appState.clients.find(c => c.id === appState.selectedClientId);
+        const day = client?.workouts?.find(d => d.id === appState.selectedDayId);
+        const ex = day?.exercises?.find(e => e.id === exId);
+        if (ex) {
+          document.getElementById('ex-id').value = ex.id;
+          document.getElementById('ex-name').value = ex.name;
+          document.getElementById('ex-sets').value = ex.sets;
+          document.getElementById('ex-reps').value = ex.reps;
+          document.getElementById('ex-weight').value = ex.weight;
+          document.getElementById('ex-note').value = ex.note || '';
+        }
+      }
+      document.getElementById('modal-exercise').classList.remove('hidden');
+    }
+
+    function saveExercise(e) {
+      e.preventDefault();
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      const day = client?.workouts?.find(d => d.id === appState.selectedDayId);
+      if (!day) return;
+
+      const exId = document.getElementById('ex-id').value;
+      const name = document.getElementById('ex-name').value.trim();
+      const sets = Math.max(1, parseInt(document.getElementById('ex-sets').value, 10) || 3);
+      const reps = document.getElementById('ex-reps').value.trim() || '10';
+      const weight = parseFloat(document.getElementById('ex-weight').value) || 0;
+      const note = document.getElementById('ex-note').value.trim();
+
+      if (exId) {
+        const ex = day.exercises.find(item => item.id === exId);
+        if (ex) {
+          ex.name = name;
+          ex.sets = sets;
+          ex.reps = reps;
+          ex.weight = weight;
+          ex.bestWeight = Math.max(ex.bestWeight || 0, weight);
+          ex.note = note;
+          ex.completedSets = new Array(sets).fill(false);
+        }
+      } else {
+        day.exercises.push({
+          id: 'ex_' + Date.now(),
+          name,
+          sets,
+          reps,
+          weight,
+          bestWeight: weight,
+          note,
+          completedSets: new Array(sets).fill(false)
+        });
+      }
+
+      saveState();
+      closeModal('modal-exercise');
+      renderWorkoutsTab();
+      showToast('Упражнение сохранено');
+    }
+
+    function deleteExercise(exId) {
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      const day = client?.workouts?.find(d => d.id === appState.selectedDayId);
+      if (!day) return;
+      day.exercises = day.exercises.filter(e => e.id !== exId);
+      saveState();
+      renderWorkoutsTab();
+      showToast('Упражнение удалено');
+    }
+
+    function toggleExerciseSet(exId, setIdx) {
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      const day = client?.workouts?.find(d => d.id === appState.selectedDayId);
+      const ex = day?.exercises?.find(e => e.id === exId);
+      if (!ex) return;
+
+      if (!Array.isArray(ex.completedSets)) ex.completedSets = new Array(ex.sets).fill(false);
+      ex.completedSets[setIdx] = !ex.completedSets[setIdx];
+      if (navigator.vibrate) navigator.vibrate(25);
+      saveState();
+      renderWorkoutsTab();
+    }
+
+    function adjustExerciseWeight(exId, delta) {
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      const day = client?.workouts?.find(d => d.id === appState.selectedDayId);
+      const ex = day?.exercises?.find(e => e.id === exId);
+      if (!ex) return;
+
+      ex.weight = Math.max(0, +(Number(ex.weight || 0) + delta).toFixed(1));
+      if (ex.weight > (ex.bestWeight || 0)) {
+        ex.bestWeight = ex.weight;
+        showToast(`🔥 Новый рекорд: ${ex.bestWeight} кг!`);
+      }
+      saveState();
+      renderWorkoutsTab();
+    }
+
+    function copyWorkoutForWhatsApp() {
+      const client = appState.clients.find(c => c.id === appState.selectedClientId);
+      const day = client?.workouts?.find(d => d.id === appState.selectedDayId);
+      if (!client || !day) return;
+
+      let text = `🏋️‍♂️ *Программа для ${client.name}*\n📅 *${day.name}*\n\n`;
+      if (day.exercises.length === 0) {
+        text += `Упражнения ещё не добавлены.`;
+      } else {
+        day.exercises.forEach((ex, i) => {
+          text += `${i + 1}. *${ex.name}*\n   🔸 ${ex.sets} подх. × ${ex.reps} повт. — *${ex.weight} кг*\n`;
+          if (ex.note) text += `   💬 _${ex.note}_\n`;
+          text += `\n`;
+        });
+      }
+      text += `💪 Хорошей тренировки!`;
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('📋 Текст тренировки скопирован для WhatsApp!');
+      } catch (err) {
+        showToast('Не удалось скопировать текст');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // ==================== 3. ИНСТРУМЕНТЫ: ТАЙМЕР, КБЖУ, 1ПМ ====================
+    function switchToolSubtab(sub) {
+      ['timer', 'kbju', '1rm'].forEach(key => {
+        const btn = document.getElementById(`subtab-${key}`);
+        const panel = document.getElementById(`tool-panel-${key}`);
+        if (key === sub) {
+          btn.className = 'py-2 rounded-xl text-xs font-bold bg-amber-500 text-[#0F1115] transition';
+          panel.classList.remove('hidden');
+        } else {
+          btn.className = 'py-2 rounded-xl text-xs font-bold text-gray-400 transition';
+          panel.classList.add('hidden');
+        }
+      });
+    }
+
+    let timerTotal = 90;
+    let timerRemaining = 90;
+    let timerInterval = null;
+    let timerRunning = false;
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      const formatted = formatTime(timerRemaining);
+      document.getElementById('timer-display').textContent = formatted;
+      document.getElementById('header-timer-text').textContent = formatted;
+
+      const circumference = 326.72;
+      const ratio = timerTotal > 0 ? (timerRemaining / timerTotal) : 0;
+      const offset = circumference * (1 - ratio);
+      document.getElementById('timer-progress-ring').style.strokeDashoffset = offset;
+
+      const pill = document.getElementById('header-timer-pill');
+      const card = document.getElementById('timer-card');
+      const btn = document.getElementById('timer-start-btn');
+
+      if (timerRunning) {
+        pill.classList.remove('hidden');
+        pill.classList.add('flex');
+        card.classList.add('timer-active-glow', 'border-amber-500/50');
+        btn.textContent = 'Пауза';
+        document.getElementById('timer-status-label').textContent = 'Идёт отдых...';
+      } else {
+        pill.classList.add('hidden');
+        pill.classList.remove('flex');
+        card.classList.remove('timer-active-glow', 'border-amber-500/50');
+        btn.textContent = 'Старт';
+        document.getElementById('timer-status-label').textContent = timerRemaining === 0 ? 'Время вышло!' : 'На паузе / Готов';
+      }
+    }
+
+    function setTimerPreset(seconds) {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      timerTotal = seconds;
+      timerRemaining = seconds;
+      updateTimerUI();
+    }
+
+    function adjustTimer(delta) {
+      timerRemaining = Math.max(5, timerRemaining + delta);
+      if (timerRemaining > timerTotal) timerTotal = timerRemaining;
+      updateTimerUI();
+    }
+
+    function toggleTimer() {
+      if (timerRunning) {
+        clearInterval(timerInterval);
+        timerRunning = false;
+        updateTimerUI();
+      } else {
+        if (timerRemaining <= 0) timerRemaining = timerTotal;
+        timerRunning = true;
+        updateTimerUI();
+        timerInterval = setInterval(() => {
+          timerRemaining--;
+          if (timerRemaining <= 0) {
+            timerRemaining = 0;
+            clearInterval(timerInterval);
+            timerRunning = false;
+            onTimerFinish();
+          }
+          updateTimerUI();
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      clearInterval(timerInterval);
+      timerRunning = false;
+      timerRemaining = timerTotal;
+      updateTimerUI();
+    }
+
+    function onTimerFinish() {
+      showToast('⏰ Отдых завершён — к снаряду!');
+      const soundEnabled = document.getElementById('timer-sound-toggle').checked;
+      if (soundEnabled) {
+        if (navigator.vibrate) navigator.vibrate([250, 100, 250, 100, 400]);
+        playBeepSequence();
+      }
+    }
+
+    function playBeepSequence() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notes = [880, 1100, 1320];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.18);
+          gain.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.18);
+          osc.stop(ctx.currentTime + i * 0.18 + 0.17);
+        });
+      } catch (e) {}
+    }
+
+    let lastCalculatedKBJU = { kcal: 2450, protein: 160, fat: 72, carbs: 290 };
+
+    function populateKbjuClientSelect() {
+      const sel = document.getElementById('kbju-save-client-select');
+      if (appState.clients.length === 0) {
+        sel.innerHTML = `<option value="">Нет клиентов</option>`;
+        return;
+      }
+      sel.innerHTML = appState.clients.map(c =>
+        `<option value="${c.id}" ${c.id === appState.selectedClientId ? 'selected' : ''}>${escapeHTML(c.name)}</option>`
+      ).join('');
+    }
+
+    function fillKbjuFromClient() {
+      const cid = document.getElementById('kbju-save-client-select').value;
+      const c = appState.clients.find(item => item.id === cid);
+      if (!c) {
+        showToast('Нет выбранного клиента');
+        return;
+      }
+      if (c.age) document.getElementById('kbju-age').value = c.age;
+      if (c.currentWeight) document.getElementById('kbju-weight').value = c.currentWeight;
+      if (c.height) document.getElementById('kbju-height').value = c.height;
+      if (c.goal?.includes('Сушка')) document.getElementById('kbju-goal').value = 'deficit';
+      else if (c.goal?.includes('Набор')) document.getElementById('kbju-goal').value = 'surplus';
+      else document.getElementById('kbju-goal').value = 'maintain';
+
+      calculateKBJU();
+      showToast(`Параметры ${c.name} подставлены`);
+    }
+
+    function calculateKBJU() {
+      const gender = document.getElementById('kbju-gender').value;
+      const age = parseFloat(document.getElementById('kbju-age').value) || 28;
+      const weight = parseFloat(document.getElementById('kbju-weight').value) || 75;
+      const height = parseFloat(document.getElementById('kbju-height').value) || 175;
+      const activity = parseFloat(document.getElementById('kbju-activity').value) || 1.55;
+      const goal = document.getElementById('kbju-goal').value;
+
+      let bmr = (10 * weight) + (6.25 * height) - (5 * age) + (gender === 'male' ? 5 : -161);
+      let tdee = bmr * activity;
+
+      if (goal === 'deficit') tdee *= 0.82;
+      if (goal === 'surplus') tdee *= 1.15;
+
+      const kcal = Math.round(tdee);
+      const protein = Math.round(weight * (goal === 'deficit' ? 2.0 : 1.8));
+      const fat = Math.round(weight * 0.9);
+      const carbs = Math.max(40, Math.round((kcal - (protein * 4 + fat * 9)) / 4));
+
+      lastCalculatedKBJU = { kcal, protein, fat, carbs };
+
+      document.getElementById('res-kcal').textContent = kcal;
+      document.getElementById('res-protein').textContent = `${protein} г`;
+      document.getElementById('res-fat').textContent = `${fat} г`;
+      document.getElementById('res-carbs').textContent = `${carbs} г`;
+    }
+
+    function saveKbjuToClient() {
+      const cid = document.getElementById('kbju-save-client-select').value;
+      const c = appState.clients.find(item => item.id === cid);
+      if (!c) {
+        showToast('Выберите клиента для сохранения');
+        return;
+      }
+      c.kbju = { ...lastCalculatedKBJU };
+      saveState();
+      showToast(`КБЖУ (${c.kbju.kcal} ккал) сохранено для ${c.name}`);
+    }
+
+    function calculate1RM() {
+      const w = parseFloat(document.getElementById('rm-weight').value) || 0;
+      const r = Math.max(1, parseInt(document.getElementById('rm-reps').value, 10) || 1);
+
+      let oneRM = w;
+      if (r > 1) {
+        const epley = w * (1 + r / 30);
+        const brzycki = r < 37 ? w * (36 / (37 - r)) : epley;
+        oneRM = (epley + brzycki) / 2;
+      }
+
+      document.getElementById('rm-result').textContent = oneRM.toFixed(1);
+
+      const percents = [95, 90, 85, 80, 75, 70, 65, 60];
+      const repsHint = {
+        95: '1–2 повт.',
+        90: '3–4 повт.',
+        85: '5–6 повт.',
+        80: '7–8 повт.',
+        75: '9–10 повт.',
+        70: '11–12 повт.',
+        65: '14–15 повт.',
+        60: '16–20 повт.'
+      };
+
+      document.getElementById('rm-table').innerHTML = percents.map(p => {
+        const val = (oneRM * (p / 100)).toFixed(1);
+        return `
+          <div class="bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-extrabold text-amber-400">${p}%</span>
+              <span class="text-[10px] text-gray-500 ml-1">${repsHint[p]}</span>
+            </div>
+            <span class="text-sm font-black text-white">${val} кг</span>
+          </div>`;
+      }).join('');
+    }
+
+    // ==================== 4. ВКЛАДКА: ДАННЫЕ И СТАТИСТИКА ====================
+    function renderDataStats() {
+      document.getElementById('stat-total-clients').textContent = appState.clients.length;
+
+      let activeSubs = 0;
+      let debtCount = 0;
+      let visitsMonth = 0;
+      const thirtyDaysAgo = addDaysISO(todayISO(), -30);
+
+      appState.clients.forEach(c => {
+        const info = getClientSubInfo(c);
+        if (info.status === 'green' || info.status === 'warning') activeSubs++;
+        if (info.status === 'danger' || info.hasDebt) debtCount++;
+        visitsMonth += (c.visits || []).filter(v => v.date >= thirtyDaysAgo).length;
+      });
+
+      document.getElementById('stat-active-subs').textContent = activeSubs;
+      document.getElementById('stat-visits-month').textContent = visitsMonth;
+      document.getElementById('stat-debt-count').textContent = debtCount;
+    }
+
+    function exportDataJSON() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `CoachPro_v2_Backup_${todayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Файл резервной копии скачан');
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.clients)) {
+            throw new Error('Неверный формат файла');
+          }
+          appState = parsed;
+          saveState();
+          renderClients();
+          renderDataStats();
+          showToast('✅ База успешно восстановлена!');
+        } catch (err) {
+          showToast('❌ Ошибка: повреждённый JSON-файл');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function clearDemoData() {
+      openConfirmDialog('Очистить демо-данные?', 'Демонстрационные карточки клиентов будут удалены, чтобы вы могли вести свою базу с чистого листа.', () => {
+        appState.clients = [];
+        appState.isDemo = false;
+        appState.selectedClientId = null;
+        appState.selectedDayId = null;
+        saveState();
+        renderClients();
+        showToast('Демо-данные очищены');
+      });
+    }
+
+    function restoreDemoData() {
+      openConfirmDialog('Загрузить демо-данные?', 'Текущая база будет заменена демонстрационными клиентами с графиками замеров, посещениями и абонементами.', () => {
+        appState = getInitialDemoData();
+        saveState();
+        renderClients();
+        renderDataStats();
+        showToast('Расширенная демо-база загружена');
+      });
+    }
+
+    function openConfirmReset() {
+      openConfirmDialog('Удалить ВСЕ данные?', 'Все клиенты, абонементы, посещения, замеры и программы будут безвозвратно удалены из памяти телефона.', () => {
+        appState = {
+          isDemo: false,
+          clients: [],
+          selectedClientId: null,
+          selectedDayId: null
+        };
+        saveState();
+        renderClients();
+        renderDataStats();
+        showToast('Все данные удалены');
+      });
+    }
+
+    function deleteClientConfirm(clientId) {
+      openConfirmDialog('Удалить клиента?', 'Карточка клиента, абонементы, замеры и прогресс будут удалены безвозвратно.', () => {
+        appState.clients = appState.clients.filter(c => c.id !== clientId);
+        if (appState.selectedClientId === clientId) {
+          appState.selectedClientId = appState.clients[0]?.id || null;
+        }
+        saveState();
+        closeModal('modal-client-detail');
+        renderClients();
+        showToast('Клиент удалён');
+      });
+    }
+
+    function openConfirmDialog(title, text, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-text').textContent = text;
+      const yesBtn = document.getElementById('confirm-yes-btn');
+      yesBtn.onclick = () => {
+        closeModal('modal-confirm');
+        onConfirm();
+      };
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderClients();
+      calculateKBJU();
+      calculate1RM();
+      updateTimerUI();
+    });
+  </script>
+</body>
+</html>
