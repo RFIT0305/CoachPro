@@ -1140,7 +1140,6 @@
           method: 'POST',
           headers: {
             'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`,
             'Content-Type': 'application/json',
             'Prefer': 'resolution=merge-duplicates,return=minimal'
           },
@@ -1167,7 +1166,7 @@
           method: 'DELETE',
           headers: {
             'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`
+            'Content-Type': 'application/json'
           }
         });
       } catch (e) {}
@@ -1182,7 +1181,7 @@
           method: 'GET',
           headers: {
             'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`
+            'Content-Type': 'application/json'
           }
         });
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -1613,11 +1612,9 @@
       btn.disabled = true;
       btn.textContent = 'Загрузка карточки...';
 
-      // Сначала пробуем загрузить из облака Supabase
       const cloudRow = await fetchClientCardFromCloud(rawCode);
       let foundClient = cloudRow?.client_data || null;
 
-      // Если в облаке ещё нет (например, демо-карточка до первой синхронизации), проверяем локально
       if (!foundClient) {
         const localMatch = appState.clients.find(c => (c.shareCode || '').toUpperCase() === rawCode);
         if (localMatch) {
@@ -1654,7 +1651,6 @@
         }));
       } catch (e) {}
 
-      // Переключаем UI в режим клиента
       document.getElementById('trainer-shell').classList.add('hidden');
       document.getElementById('trainer-nav').classList.add('hidden');
       document.getElementById('btn-open-client-login').classList.add('hidden');
@@ -1699,7 +1695,6 @@
       if (!clientSession.active || !clientSession.shareCode) return;
       const cloudRow = await fetchClientCardFromCloud(clientSession.shareCode);
       if (cloudRow && cloudRow.client_data) {
-        // Сохраняем локальные отметки подходов клиента, если дни совпадают
         const oldDays = clientSession.clientData?.workouts || [];
         const newDays = cloudRow.client_data.workouts || [];
         newDays.forEach(nd => {
@@ -3946,7 +3941,6 @@
       calculate1RM();
       updateTimerUI();
 
-      // Проверяем параметр ссылки ?code=CP-XXXX или сохранённую сессию клиента
       const params = new URLSearchParams(window.location.search);
       const urlCode = params.get('code') || params.get('client');
       let savedSession = null;
@@ -3969,11 +3963,9 @@
       }
 
       renderClients();
-      // Фоново выгружаем карточки тренера в Supabase при запуске
       syncAllClientsToCloud(false);
     });
 
-    // Автообновление данных клиента при возврате в приложение
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && clientSession.active) {
         syncClientPortalNow(false);
