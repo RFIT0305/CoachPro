@@ -94,42 +94,59 @@
 
   <!-- ВЕРХНЯЯ ШАПКА -->
   <header class="sticky top-0 z-30 bg-[#0F1115]/92 backdrop-blur-md border-b border-[#282C37] pt-safe">
-    <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-[#0F1115]">
+    <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-[#0F1115] shrink-0">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M6.5 6.5h11M6.5 17.5h11M4 9v6M20 9v6M2 10.5v3M22 10.5v3M12 6.5v11"/>
           </svg>
         </div>
-        <div>
+        <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="font-black text-base tracking-tight text-white">COACH<span class="text-amber-500">PRO</span></span>
-            <span class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">2.0</span>
+            <span id="role-badge" class="text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">ТРЕНЕР</span>
           </div>
-          <p id="header-subtitle" class="text-[11px] text-gray-400 leading-none mt-0.5">База подопечных</p>
+          <p id="header-subtitle" class="text-[11px] text-gray-400 leading-none mt-0.5 truncate">База подопечных</p>
         </div>
       </div>
 
-      <!-- Мини-виджет активного таймера -->
-      <button id="header-timer-pill" onclick="switchTab('tools')" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/50 text-amber-400 text-xs font-bold active:scale-95 transition">
-        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-        <span id="header-timer-text">01:30</span>
-      </button>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Индикатор облака -->
+        <span id="cloud-sync-dot" title="Статус облачной синхронизации" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+
+        <!-- Мини-виджет активного таймера -->
+        <button id="header-timer-pill" onclick="handleHeaderTimerClick()" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/50 text-amber-400 text-xs font-bold active:scale-95 transition">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+          <span id="header-timer-text">01:30</span>
+        </button>
+
+        <!-- Кнопка входа в режим клиента (для тренера) -->
+        <button id="btn-open-client-login" onclick="openClientLoginModal()" class="px-2.5 py-1.5 rounded-xl bg-[#1A1D24] border border-[#282C37] hover:border-amber-500/50 text-[11px] font-bold text-amber-400 active:scale-95 transition">
+          Я клиент
+        </button>
+
+        <!-- Кнопки в режиме клиента -->
+        <button id="btn-client-refresh" onclick="syncClientPortalNow(true)" class="hidden px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-[11px] font-bold text-amber-400 active:scale-95 transition">
+          ↻ Обновить
+        </button>
+        <button id="btn-client-logout" onclick="exitClientMode()" class="hidden px-2.5 py-1.5 rounded-xl bg-[#1A1D24] border border-[#282C37] text-[11px] font-bold text-gray-300 active:scale-95 transition">
+          Выйти
+        </button>
+      </div>
     </div>
   </header>
 
-  <!-- ОСНОВНОЙ КОНТЕЙНЕР -->
-  <main class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-safe">
+  <!-- ==================== РЕЖИМ ТРЕНЕРА ==================== -->
+  <main id="trainer-shell" class="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-safe">
 
-    <!-- ==================== 1. ВКЛАДКА: КЛИЕНТЫ ==================== -->
+    <!-- 1. ВКЛАДКА: КЛИЕНТЫ -->
     <section id="view-clients" class="animate-view space-y-3.5">
-      <!-- Поиск + Кнопка добавления -->
       <div class="flex gap-2">
         <div class="relative flex-1">
           <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
           </svg>
-          <input id="client-search" type="text" placeholder="Поиск по имени или цели..." oninput="renderClients()"
+          <input id="client-search" type="text" placeholder="Поиск по имени, цели или коду..." oninput="renderClients()"
             class="w-full bg-[#1A1D24] border border-[#282C37] focus:border-amber-500 rounded-xl pl-10 pr-3 py-3 text-sm text-white placeholder-gray-500 outline-none transition" />
         </div>
         <button onclick="openClientModal()" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold px-4 rounded-xl flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/20 transition shrink-0">
@@ -158,7 +175,7 @@
 
       <!-- Плашка демо-режима -->
       <div id="demo-banner" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-        <span class="text-xs text-amber-300">Загружена демо-база с графиками и абонементами</span>
+        <span class="text-xs text-amber-300">Загружена демо-база с кодами синхронизации</span>
         <button onclick="clearDemoData()" class="text-xs font-extrabold text-amber-400 underline shrink-0">Очистить</button>
       </div>
 
@@ -166,9 +183,8 @@
       <div id="clients-list" class="space-y-3"></div>
     </section>
 
-    <!-- ==================== 2. ВКЛАДКА: ТРЕНИРОВКИ ==================== -->
+    <!-- 2. ВКЛАДКА: ТРЕНИРОВКИ -->
     <section id="view-workouts" class="hidden animate-view space-y-4">
-      <!-- Выбор клиента -->
       <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
         <div class="flex items-center justify-between">
           <label class="text-xs font-bold uppercase tracking-wider text-gray-400">Подопечный</label>
@@ -178,7 +194,6 @@
           class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-3 text-sm font-semibold text-white outline-none">
         </select>
 
-        <!-- Шаблоны программ и добавление сплита -->
         <div class="grid grid-cols-2 gap-2 pt-0.5">
           <button onclick="openAddDayModal()" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
@@ -191,14 +206,11 @@
         </div>
       </div>
 
-      <!-- Переключатель тренировочных дней -->
       <div id="workout-days-tabs" class="flex gap-2 overflow-x-auto no-scrollbar pb-1"></div>
-
-      <!-- Содержимое выбранного тренировочного дня -->
       <div id="workout-day-content" class="space-y-3"></div>
     </section>
 
-    <!-- ==================== 3. ВКЛАДКА: ТАЙМЕР И КБЖУ ==================== -->
+    <!-- 3. ВКЛАДКА: ТАЙМЕР И КБЖУ -->
     <section id="view-tools" class="hidden animate-view space-y-4">
       <div class="grid grid-cols-3 gap-1.5 bg-[#1A1D24] p-1.5 rounded-2xl border border-[#282C37]">
         <button id="subtab-timer" onclick="switchToolSubtab('timer')" class="py-2 rounded-xl text-xs font-bold bg-amber-500 text-[#0F1115] transition">
@@ -384,8 +396,24 @@
       </div>
     </section>
 
-    <!-- ==================== 4. ВКЛАДКА: ДАННЫЕ И НАСТРОЙКИ ==================== -->
+    <!-- 4. ВКЛАДКА: ДАННЫЕ И НАСТРОЙКИ -->
     <section id="view-data" class="hidden animate-view space-y-4">
+      <!-- Статус облачной синхронизации -->
+      <div class="bg-[#1A1D24] border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              Облако Supabase подключено
+            </h3>
+            <p class="text-xs text-gray-400 mt-1">Карточки автоматически выгружаются в облако при каждом изменении, чтобы клиенты видели актуальные данные по своему коду.</p>
+          </div>
+        </div>
+        <button onclick="syncAllClientsToCloud(true)" class="w-full bg-[#0F1115] hover:bg-[#1f232b] border border-amber-500/40 active:scale-95 text-amber-400 font-extrabold py-3 px-4 rounded-xl text-xs transition">
+          ☁️ Синхронизировать все карточки в облако сейчас
+        </button>
+      </div>
+
       <!-- Сводка тренера -->
       <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3">
         <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">Общая сводка тренера</h3>
@@ -413,7 +441,7 @@
       <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3">
         <div>
           <h3 class="text-sm font-bold text-white">Резервная копия базы (JSON)</h3>
-          <p class="text-xs text-gray-400 mt-1">Сохраняет всех клиентов, абонементы, даты посещений, замеры и историю прогресса по упражнениям в один файл.</p>
+          <p class="text-xs text-gray-400 mt-1">Сохраняет всех клиентов, коды доступа, абонементы, посещения, замеры и историю прогресса в один файл.</p>
         </div>
 
         <button onclick="exportDataJSON()" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/15 transition">
@@ -432,17 +460,6 @@
         </label>
       </div>
 
-      <!-- Подсказка по установке PWA -->
-      <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2">
-        <h3 class="text-sm font-bold text-white flex items-center gap-2">
-          <span class="text-amber-400">📲</span> Установка на экран телефона (PWA)
-        </h3>
-        <p class="text-xs text-gray-400 leading-relaxed">
-          <strong class="text-gray-200">Android (Chrome / Samsung):</strong> Меню <span class="text-amber-400">⋮</span> → <em>«Добавить на главный экран»</em> или <em>«Установить приложение»</em>.<br>
-          <strong class="text-gray-200">iOS (Safari):</strong> Кнопка <span class="text-amber-400">«Поделиться»</span> → <em>«На экран «Домой»»</em>.
-        </p>
-      </div>
-
       <!-- Управление демо-базой -->
       <div class="bg-[#1A1D24] border border-red-900/40 rounded-2xl p-4 space-y-3">
         <h3 class="text-sm font-bold text-red-400">Сброс и демо-данные</h3>
@@ -459,8 +476,8 @@
 
   </main>
 
-  <!-- НИЖНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-[#14171D]/95 backdrop-blur-lg border-t border-[#282C37] nav-safe">
+  <!-- НИЖНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ (ДЛЯ ТРЕНЕРА) -->
+  <nav id="trainer-nav" class="fixed bottom-0 inset-x-0 z-30 bg-[#14171D]/95 backdrop-blur-lg border-t border-[#282C37] nav-safe">
     <div class="max-w-lg mx-auto grid grid-cols-4 h-16">
       <button onclick="switchTab('clients')" id="nav-clients" class="flex flex-col items-center justify-center gap-1 text-amber-500 transition">
         <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -492,12 +509,66 @@
     </div>
   </nav>
 
+  <!-- ==================== РЕЖИМ КЛИЕНТА (ТОЛЬКО ЕГО КАРТОЧКА) ==================== -->
+  <main id="client-portal-shell" class="hidden flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-safe space-y-4">
+    <!-- Шапка карточки клиента -->
+    <div class="bg-gradient-to-br from-[#1f232c] to-[#15181e] border border-amber-500/35 rounded-2xl p-4 space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">
+            Личный кабинет клиента
+          </span>
+          <h2 id="cp-name" class="text-xl font-black text-white mt-1.5">—</h2>
+          <p id="cp-goal" class="text-xs text-gray-300 mt-0.5">—</p>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-[10px] text-gray-400">Ваш код</div>
+          <div id="cp-code-badge" class="text-xs font-black text-amber-400 bg-[#0F1115] px-2.5 py-1 rounded-lg border border-[#282C37] mt-0.5">CP-0000</div>
+        </div>
+      </div>
+      <div id="cp-sync-status" class="text-[11px] text-gray-400 flex items-center justify-between pt-2 border-t border-[#282C37]">
+        <span>Синхронизация с тренером</span>
+        <span id="cp-last-sync" class="text-emerald-400 font-semibold">Актуально</span>
+      </div>
+    </div>
+
+    <!-- Табы клиента -->
+    <div class="flex gap-1.5 overflow-x-auto no-scrollbar bg-[#1A1D24] p-1.5 rounded-2xl border border-[#282C37]">
+      <button onclick="switchClientPortalTab('workout')" id="cptab-workout" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-500 text-[#0F1115] transition">Программа</button>
+      <button onclick="switchClientPortalTab('sub')" id="cptab-sub" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">Абонемент</button>
+      <button onclick="switchClientPortalTab('progress')" id="cptab-progress" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">Замеры/Рост</button>
+      <button onclick="switchClientPortalTab('timer')" id="cptab-timer" class="flex-1 py-2 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">⏱ Таймер</button>
+    </div>
+
+    <!-- Контент клиентского кабинета -->
+    <div id="cp-body" class="space-y-3.5"></div>
+  </main>
+
   <!-- ==================== МОДАЛЬНЫЕ ОКНА ==================== -->
 
-  <!-- 1. ПОЛНОЭКРАННАЯ / BOTTOM-SHEET КАРТОЧКА КЛИЕНТА С ТАБАМИ -->
+  <!-- 0. МОДАЛКА ВХОДА В РЕЖИМ КЛИЕНТА ПО КОДУ -->
+  <div id="modal-client-login" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#1A1D24] border border-[#282C37] w-full max-w-sm rounded-3xl p-5 space-y-4 animate-view">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Вход для клиента</h3>
+        <button onclick="closeModal('modal-client-login')" class="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400 flex items-center justify-center">✕</button>
+      </div>
+      <p class="text-xs text-gray-400 leading-relaxed">
+        Введите персональный код доступа, который прислал ваш тренер (например, <span class="text-amber-400 font-bold">CP-1001</span>), чтобы загрузить вашу программу, замеры и абонемент.
+      </p>
+      <form onsubmit="submitClientCodeLogin(event)" class="space-y-3">
+        <input id="client-login-code-input" type="text" required placeholder="CP-XXXX" autocapitalize="characters"
+          class="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-4 py-3.5 text-center text-lg font-black tracking-widest uppercase text-amber-400 outline-none" />
+        <button id="client-login-submit-btn" type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm shadow-lg shadow-amber-500/20 transition">
+          Открыть мою карточку
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 1. ПОЛНОЭКРАННАЯ КАРТОЧКА КЛИЕНТА С ТАБАМИ (ТРЕНЕР) -->
   <div id="modal-client-detail" class="fixed inset-0 z-40 hidden bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center">
     <div class="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl h-[94vh] sm:h-[90vh] flex flex-col animate-view">
-      <!-- Шапка карточки клиента -->
       <div class="p-4 border-b border-[#282C37] flex items-center justify-between shrink-0">
         <div class="min-w-0 pr-2">
           <div class="flex items-center gap-2">
@@ -514,7 +585,6 @@
         </div>
       </div>
 
-      <!-- Внутренние табы карточки клиента -->
       <div class="px-3 py-2 bg-[#14171D] border-b border-[#282C37] flex gap-1.5 overflow-x-auto no-scrollbar shrink-0">
         <button onclick="switchDetailTab('overview')" id="dtab-overview" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-500 text-[#0F1115] transition">Обзор</button>
         <button onclick="switchDetailTab('subs')" id="dtab-subs" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">Абонементы</button>
@@ -524,7 +594,6 @@
         <button onclick="switchDetailTab('program')" id="dtab-program" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition">Программа</button>
       </div>
 
-      <!-- Контент выбранного таба карточки клиента -->
       <div id="detail-body" class="p-4 overflow-y-auto flex-1 space-y-4"></div>
     </div>
   </div>
@@ -625,7 +694,6 @@
       <form onsubmit="saveSubscription(event)" class="space-y-3">
         <input type="hidden" id="sub-client-id" />
 
-        <!-- Быстрый выбор тарифа -->
         <div>
           <label class="text-xs text-gray-400 block mb-1.5">Тип абонемента</label>
           <div class="grid grid-cols-2 gap-2">
@@ -1000,8 +1068,12 @@
   </div>
 
   <script>
-    // ==================== СОСТОЯНИЕ И ХРАНИЛИЩЕ ====================
+    // ==================== НАСТРОЙКИ SUPABASE ОБЛАКА ====================
+    const SUPABASE_URL = 'https://ixfthrsfecphufwuwqgg.supabase.co';
+    const SUPABASE_KEY = 'Sb_publishable_HZBlr028Wp19qKocZiVh9g_yjgZxMGi';
+
     const STORAGE_KEY = 'coachpro_trainer_app_v2';
+    const CLIENT_SESSION_KEY = 'coachpro_client_portal_session_v1';
 
     let appState = {
       isDemo: true,
@@ -1010,14 +1082,144 @@
       selectedDayId: null
     };
 
+    let clientSession = {
+      active: false,
+      shareCode: null,
+      clientData: null,
+      activeTab: 'workout',
+      selectedDayId: null,
+      progressMetric: 'weight',
+      progressExercise: ''
+    };
+
     let clientFilter = 'all';
     let activeDetailClientId = null;
     let activeDetailTab = 'overview';
     let selectedProgressMetric = 'weight';
     let selectedProgressExercise = '';
-    let selectedChartPointIndex = null;
 
-    // Утилита работы с датами
+    // ==================== ГЕНЕРАЦИЯ КОДА ДОСТУПА И ОБЛАЧНЫЙ API ====================
+    function generateShareCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'CP-';
+      for (let i = 0; i < 4; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function ensureClientShareCode(client) {
+      if (!client.shareCode || !/^CP-[A-Z0-9]{4,8}$/i.test(client.shareCode)) {
+        let candidate = generateShareCode();
+        while (appState.clients.some(c => c.id !== client.id && c.shareCode === candidate)) {
+          candidate = generateShareCode();
+        }
+        client.shareCode = candidate;
+      }
+      return client.shareCode;
+    }
+
+    function setCloudIndicator(status) {
+      const dot = document.getElementById('cloud-sync-dot');
+      if (!dot) return;
+      if (status === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+      } else if (status === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-red-500';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      }
+    }
+
+    async function pushClientCardToCloud(client) {
+      if (!client) return false;
+      const shareCode = ensureClientShareCode(client);
+      setCloudIndicator('syncing');
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/client_cards?on_conflict=share_code`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify({
+            share_code: shareCode.toUpperCase(),
+            client_data: client,
+            updated_at: new Date().toISOString()
+          })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        setCloudIndicator('ok');
+        return true;
+      } catch (err) {
+        console.warn('Supabase push error:', err);
+        setCloudIndicator('error');
+        return false;
+      }
+    }
+
+    async function deleteClientCardFromCloud(shareCode) {
+      if (!shareCode) return;
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/client_cards?share_code=eq.${encodeURIComponent(shareCode.toUpperCase())}`, {
+          method: 'DELETE',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`
+          }
+        });
+      } catch (e) {}
+    }
+
+    async function fetchClientCardFromCloud(shareCode) {
+      const cleanCode = String(shareCode || '').trim().toUpperCase();
+      if (!cleanCode) return null;
+      setCloudIndicator('syncing');
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/client_cards?share_code=eq.${encodeURIComponent(cleanCode)}&select=share_code,client_data,updated_at`, {
+          method: 'GET',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`
+          }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rows = await res.json();
+        setCloudIndicator('ok');
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].client_data) {
+          return rows[0];
+        }
+        return null;
+      } catch (err) {
+        console.warn('Supabase fetch error:', err);
+        setCloudIndicator('error');
+        return null;
+      }
+    }
+
+    async function syncAllClientsToCloud(notify = false) {
+      if (!appState.clients.length) {
+        if (notify) showToast('Список клиентов пуст');
+        return;
+      }
+      setCloudIndicator('syncing');
+      let okCount = 0;
+      for (const c of appState.clients) {
+        const ok = await pushClientCardToCloud(c);
+        if (ok) okCount++;
+      }
+      if (notify) {
+        if (okCount === appState.clients.length) {
+          showToast(`☁️ Синхронизировано карточек: ${okCount}`);
+        } else {
+          showToast(`⚠️ Синхронизировано ${okCount} из ${appState.clients.length}`);
+        }
+      }
+    }
+
+    // ==================== УТИЛИТЫ ДАТ И РАСЧЁТОВ ====================
     function todayISO() {
       return new Date().toISOString().split('T')[0];
     }
@@ -1050,7 +1252,7 @@
       return +(w * (1 + r / 30)).toFixed(1);
     }
 
-    // ==================== РАСШИРЕННЫЕ ДЕМО-ДАННЫЕ (3 МЕСЯЦА ПРОГРЕССА) ====================
+    // ==================== ДЕМО-ДАННЫЕ ====================
     function getInitialDemoData() {
       const today = todayISO();
       return {
@@ -1060,6 +1262,7 @@
         clients: [
           {
             id: 'c_demo_1',
+            shareCode: 'CP-1001',
             name: 'Артём Волков',
             phone: '+77015551234',
             goal: 'Набор массы',
@@ -1143,6 +1346,7 @@
           },
           {
             id: 'c_demo_2',
+            shareCode: 'CP-1002',
             name: 'Елена Соколова',
             phone: '+77029994455',
             goal: 'Сушка / Похудение',
@@ -1196,6 +1400,7 @@
           },
           {
             id: 'c_demo_3',
+            shareCode: 'CP-1003',
             name: 'Дмитрий Кравцов',
             phone: '+77773216789',
             goal: 'Силовой прогресс',
@@ -1245,6 +1450,7 @@
           appState = JSON.parse(raw);
           if (!Array.isArray(appState.clients)) appState.clients = [];
           appState.clients.forEach(c => {
+            ensureClientShareCode(c);
             if (!Array.isArray(c.subscriptions)) c.subscriptions = [];
             if (!Array.isArray(c.visits)) c.visits = [];
             if (!Array.isArray(c.measurements)) c.measurements = [];
@@ -1256,26 +1462,29 @@
           saveState();
         }
       } catch (e) {
-        console.error('Ошибка загрузки localStorage', e);
         appState = getInitialDemoData();
       }
     }
 
-    function saveState() {
+    function saveState(syncClientId = null) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {
         showToast('Ошибка сохранения в память устройства');
       }
+      if (syncClientId) {
+        const target = appState.clients.find(c => c.id === syncClientId);
+        if (target) pushClientCardToCloud(target);
+      }
     }
 
-    // ==================== ВСПОМОГАТЕЛЬНАЯ ЛОГИКА СТАТУСОВ АБОНЕМЕНТА И ВИЗИТОВ ====================
+    // ==================== СТАТУСЫ АБОНЕМЕНТА И ВИЗИТОВ ====================
     function getClientSubInfo(client) {
       const subs = client.subscriptions || [];
       if (subs.length === 0) {
         return {
           hasSub: false,
-          status: 'none', // green | warning | danger | none
+          status: 'none',
           label: 'Нет абонемента',
           remaining: 0,
           total: 0,
@@ -1284,7 +1493,6 @@
           sub: null
         };
       }
-      // Берём последний оформленный абонемент
       const sub = subs[subs.length - 1];
       const today = todayISO();
       const daysLeft = daysBetween(today, sub.endDate);
@@ -1339,7 +1547,7 @@
       clients: 'База подопечных',
       workouts: 'Программы и прогрессия',
       tools: 'Инструменты в зале',
-      data: 'Аналитика и бэкапы'
+      data: 'Аналитика и облако'
     };
 
     function switchTab(tab) {
@@ -1365,6 +1573,14 @@
       if (tab === 'data') renderDataStats();
     }
 
+    function handleHeaderTimerClick() {
+      if (clientSession.active) {
+        switchClientPortalTab('timer');
+      } else {
+        switchTab('tools');
+      }
+    }
+
     let toastTimeout = null;
     function showToast(msg) {
       const el = document.getElementById('toast');
@@ -1382,7 +1598,366 @@
       document.getElementById(id).classList.add('hidden');
     }
 
-    // ==================== 1. ВКЛАДКА: КЛИЕНТЫ ====================
+    // ==================== РЕЖИМ КЛИЕНТА (ВХОД ПО КОДУ И ЛИЧНЫЙ КАБИНЕТ) ====================
+    function openClientLoginModal() {
+      document.getElementById('client-login-code-input').value = '';
+      document.getElementById('modal-client-login').classList.remove('hidden');
+    }
+
+    async function submitClientCodeLogin(e) {
+      e.preventDefault();
+      const rawCode = document.getElementById('client-login-code-input').value.trim().toUpperCase();
+      if (!rawCode) return;
+
+      const btn = document.getElementById('client-login-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Загрузка карточки...';
+
+      // Сначала пробуем загрузить из облака Supabase
+      const cloudRow = await fetchClientCardFromCloud(rawCode);
+      let foundClient = cloudRow?.client_data || null;
+
+      // Если в облаке ещё нет (например, демо-карточка до первой синхронизации), проверяем локально
+      if (!foundClient) {
+        const localMatch = appState.clients.find(c => (c.shareCode || '').toUpperCase() === rawCode);
+        if (localMatch) {
+          foundClient = JSON.parse(JSON.stringify(localMatch));
+          pushClientCardToCloud(localMatch);
+        }
+      }
+
+      btn.disabled = false;
+      btn.textContent = 'Открыть мою карточку';
+
+      if (!foundClient) {
+        showToast('❌ Карточка с таким кодом не найдена');
+        return;
+      }
+
+      closeModal('modal-client-login');
+      enterClientMode(rawCode, foundClient);
+    }
+
+    function enterClientMode(shareCode, clientData) {
+      clientSession.active = true;
+      clientSession.shareCode = shareCode.toUpperCase();
+      clientSession.clientData = clientData;
+      clientSession.activeTab = 'workout';
+      clientSession.selectedDayId = clientData.workouts?.[0]?.id || null;
+      const uniqueEx = [...new Set((clientData.exerciseLogs || []).map(l => l.exerciseName))];
+      clientSession.progressExercise = uniqueEx[0] || '';
+
+      try {
+        localStorage.setItem(CLIENT_SESSION_KEY, JSON.stringify({
+          shareCode: clientSession.shareCode,
+          clientData: clientSession.clientData
+        }));
+      } catch (e) {}
+
+      // Переключаем UI в режим клиента
+      document.getElementById('trainer-shell').classList.add('hidden');
+      document.getElementById('trainer-nav').classList.add('hidden');
+      document.getElementById('btn-open-client-login').classList.add('hidden');
+
+      document.getElementById('client-portal-shell').classList.remove('hidden');
+      document.getElementById('btn-client-refresh').classList.remove('hidden');
+      document.getElementById('btn-client-logout').classList.remove('hidden');
+
+      const badge = document.getElementById('role-badge');
+      badge.textContent = 'КЛИЕНТ';
+      badge.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+      document.getElementById('header-subtitle').textContent = 'Персональная карта';
+
+      renderClientPortal();
+      showToast(`👋 Добро пожаловать, ${clientData.name}!`);
+    }
+
+    function exitClientMode() {
+      clientSession.active = false;
+      clientSession.shareCode = null;
+      clientSession.clientData = null;
+      try {
+        localStorage.removeItem(CLIENT_SESSION_KEY);
+      } catch (e) {}
+
+      document.getElementById('client-portal-shell').classList.add('hidden');
+      document.getElementById('btn-client-refresh').classList.add('hidden');
+      document.getElementById('btn-client-logout').classList.add('hidden');
+
+      document.getElementById('trainer-shell').classList.remove('hidden');
+      document.getElementById('trainer-nav').classList.remove('hidden');
+      document.getElementById('btn-open-client-login').classList.remove('hidden');
+
+      const badge = document.getElementById('role-badge');
+      badge.textContent = 'ТРЕНЕР';
+      badge.className = 'text-[10px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30';
+      switchTab('clients');
+      showToast('Возврат в режим тренера');
+    }
+
+    async function syncClientPortalNow(notify = false) {
+      if (!clientSession.active || !clientSession.shareCode) return;
+      const cloudRow = await fetchClientCardFromCloud(clientSession.shareCode);
+      if (cloudRow && cloudRow.client_data) {
+        // Сохраняем локальные отметки подходов клиента, если дни совпадают
+        const oldDays = clientSession.clientData?.workouts || [];
+        const newDays = cloudRow.client_data.workouts || [];
+        newDays.forEach(nd => {
+          const od = oldDays.find(x => x.id === nd.id);
+          if (od) {
+            nd.exercises.forEach(ne => {
+              const oe = od.exercises.find(x => x.id === ne.id);
+              if (oe && Array.isArray(oe.completedSets) && oe.completedSets.length === ne.sets) {
+                ne.completedSets = oe.completedSets;
+              }
+            });
+          }
+        });
+
+        clientSession.clientData = cloudRow.client_data;
+        if (newDays.length > 0 && !newDays.some(d => d.id === clientSession.selectedDayId)) {
+          clientSession.selectedDayId = newDays[0].id;
+        }
+        try {
+          localStorage.setItem(CLIENT_SESSION_KEY, JSON.stringify({
+            shareCode: clientSession.shareCode,
+            clientData: clientSession.clientData
+          }));
+        } catch (e) {}
+
+        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('cp-last-sync').textContent = `Обновлено в ${nowTime}`;
+        renderClientPortal();
+        if (notify) showToast('✅ Карточка обновлена от тренера');
+      } else if (notify) {
+        showToast('Используется сохранённая копия (нет сети)');
+      }
+    }
+
+    function switchClientPortalTab(tab) {
+      clientSession.activeTab = tab;
+      ['workout', 'sub', 'progress', 'timer'].forEach(t => {
+        const btn = document.getElementById(`cptab-${t}`);
+        if (t === tab) {
+          btn.className = 'flex-1 py-2 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-amber-500 text-[#0F1115] transition';
+        } else {
+          btn.className = 'flex-1 py-2 px-2.5 rounded-xl text-xs font-bold whitespace-nowrap text-gray-400 transition';
+        }
+      });
+      renderClientPortal();
+    }
+
+    function renderClientPortal() {
+      const c = clientSession.clientData;
+      if (!c) return;
+
+      document.getElementById('cp-name').textContent = c.name;
+      document.getElementById('cp-goal').textContent = `Цель: ${c.goal || 'ОФП'} • Вес: ${c.currentWeight || '—'} кг (цель ${c.targetWeight || '—'} кг)`;
+      document.getElementById('cp-code-badge').textContent = clientSession.shareCode;
+
+      const body = document.getElementById('cp-body');
+      const tab = clientSession.activeTab;
+
+      if (tab === 'workout') {
+        const days = c.workouts || [];
+        if (days.length > 0 && (!clientSession.selectedDayId || !days.some(d => d.id === clientSession.selectedDayId))) {
+          clientSession.selectedDayId = days[0].id;
+        }
+
+        if (days.length === 0) {
+          body.innerHTML = `
+            <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-6 text-center space-y-2">
+              <div class="text-2xl">📋</div>
+              <div class="text-sm font-bold text-white">Программа скоро появится</div>
+              <p class="text-xs text-gray-400">Тренер ещё не добавил тренировочные дни. Нажмите «↻ Обновить» сверху позже.</p>
+            </div>`;
+          return;
+        }
+
+        const currentDay = days.find(d => d.id === clientSession.selectedDayId) || days[0];
+        body.innerHTML = `
+          <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+            ${days.map(d => `
+              <button onclick="clientSession.selectedDayId='${d.id}'; renderClientPortal();"
+                class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition shrink-0 ${d.id === currentDay.id ? 'bg-amber-500 text-[#0F1115]' : 'bg-[#1A1D24] border border-[#282C37] text-gray-300'}">
+                ${escapeHTML(d.name)}
+              </button>
+            `).join('')}
+          </div>
+
+          ${currentDay.exercises.length === 0 ? `
+            <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-5 text-center text-xs text-gray-400">Упражнений в этом дне пока нет.</div>
+          ` : currentDay.exercises.map(ex => {
+            const setsCount = Number(ex.sets || 3);
+            const comp = Array.isArray(ex.completedSets) ? ex.completedSets : new Array(setsCount).fill(false);
+            const setButtons = Array.from({ length: setsCount }).map((_, idx) => {
+              const done = !!comp[idx];
+              return `
+                <button onclick="toggleClientPortalSet('${ex.id}', ${idx})"
+                  class="h-10 rounded-xl font-extrabold text-xs border transition active:scale-95 flex items-center justify-center ${done
+                    ? 'bg-emerald-500 text-[#0F1115] border-emerald-400'
+                    : 'bg-[#0F1115] text-gray-300 border-[#282C37]'}">
+                  ${done ? '✓ ' + (idx + 1) : (idx + 1)}
+                </button>`;
+            }).join('');
+
+            return `
+              <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 class="text-sm font-extrabold text-white">${escapeHTML(ex.name)}</h4>
+                    <div class="text-xs text-gray-300 mt-1">
+                      ${setsCount} подх. × ${escapeHTML(ex.reps)} повт. • <strong class="text-amber-400">${ex.weight} кг</strong>
+                    </div>
+                  </div>
+                </div>
+                ${ex.note ? `<div class="text-xs text-gray-400 bg-[#0F1115] px-3 py-1.5 rounded-lg border border-[#282C37]/70">💬 ${escapeHTML(ex.note)}</div>` : ''}
+                <div class="space-y-1.5 pt-1">
+                  <div class="flex justify-between text-[11px] text-gray-400">
+                    <span>Отметка подходов:</span>
+                    <button onclick="setTimerPreset(90); switchClientPortalTab('timer'); toggleTimer();" class="text-amber-400 font-semibold">⏱ Таймер 90с</button>
+                  </div>
+                  <div class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">${setButtons}</div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `;
+      } else if (tab === 'sub') {
+        const subInfo = getClientSubInfo(c);
+        const vStats = getClientVisitStats(c);
+        body.innerHTML = `
+          <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3">
+            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">Текущий абонемент</div>
+            ${subInfo.hasSub ? `
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-base font-black text-white">${escapeHTML(subInfo.sub.title)}</div>
+                  <div class="text-xs text-gray-400 mt-0.5">Действует до ${formatShortDate(subInfo.sub.endDate)}</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-2xl font-black text-amber-400">${subInfo.isUnlimited ? '∞' : subInfo.remaining}</div>
+                  <div class="text-[10px] text-gray-400">${subInfo.isUnlimited ? 'безлимит' : `из ${subInfo.total} ост.`}</div>
+                </div>
+              </div>
+            ` : `<div class="text-xs text-gray-400">Активный абонемент не найден.</div>`}
+          </div>
+
+          ${c.kbju ? `
+            <div class="bg-[#1A1D24] border border-amber-500/30 rounded-2xl p-4 space-y-2.5">
+              <div class="flex justify-between items-baseline">
+                <span class="text-xs font-bold uppercase text-gray-400">Ваша норма КБЖУ</span>
+                <span class="text-xl font-black text-amber-400">${c.kbju.kcal} ккал</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center text-xs">
+                <div class="bg-[#0F1115] p-2.5 rounded-xl border border-[#282C37]"><div class="text-gray-400 text-[10px]">Белки</div><strong class="text-white">${c.kbju.protein} г</strong></div>
+                <div class="bg-[#0F1115] p-2.5 rounded-xl border border-[#282C37]"><div class="text-gray-400 text-[10px]">Жиры</div><strong class="text-white">${c.kbju.fat} г</strong></div>
+                <div class="bg-[#0F1115] p-2.5 rounded-xl border border-[#282C37]"><div class="text-gray-400 text-[10px]">Углеводы</div><strong class="text-white">${c.kbju.carbs} г</strong></div>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-gray-400">История посещений (${vStats.totalVisits})</div>
+            ${vStats.visits.length === 0 ? `<p class="text-xs text-gray-500">Посещения пока не отмечены.</p>` : vStats.visits.slice(0, 15).map(v => `
+              <div class="bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 flex justify-between items-center text-xs">
+                <span class="text-gray-200">${escapeHTML(v.note || 'Тренировка')}</span>
+                <span class="font-bold text-amber-400 shrink-0 ml-2">${formatShortDate(v.date)}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (tab === 'progress') {
+        const mSorted = [...(c.measurements || [])]
+          .filter(m => m[clientSession.progressMetric] != null && !isNaN(m[clientSession.progressMetric]))
+          .sort((a, b) => a.date.localeCompare(b.date));
+        const measPts = mSorted.map(m => ({
+          date: m.date,
+          value: Number(m[clientSession.progressMetric]),
+          subLabel: `${m[clientSession.progressMetric]}`
+        }));
+
+        const logs = [...(c.exerciseLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
+        const uniqueEx = [...new Set(logs.map(l => l.exerciseName))];
+        if (uniqueEx.length > 0 && !uniqueEx.includes(clientSession.progressExercise)) {
+          clientSession.progressExercise = uniqueEx[0];
+        }
+        const exPts = logs.filter(l => l.exerciseName === clientSession.progressExercise).map(l => ({
+          date: l.date,
+          value: Number(l.weight),
+          subLabel: `${l.weight} кг × ${l.reps}`
+        }));
+
+        const metrics = [
+          { key: 'weight', label: 'Вес (кг)' },
+          { key: 'waist', label: 'Талия (см)' },
+          { key: 'chest', label: 'Грудь (см)' },
+          { key: 'bicepsR', label: 'Бицепс (см)' },
+          { key: 'thighR', label: 'Бедро (см)' }
+        ];
+
+        body.innerHTML = `
+          <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Динамика ваших замеров</h4>
+            <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+              ${metrics.map(m => `
+                <button onclick="clientSession.progressMetric='${m.key}'; renderClientPortal();"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition ${clientSession.progressMetric === m.key
+                    ? 'bg-amber-500 text-[#0F1115]'
+                    : 'bg-[#0F1115] text-gray-300 border border-[#282C37]'}">
+                  ${m.label}
+                </button>
+              `).join('')}
+            </div>
+            ${buildSVGLineChart(measPts, 'cp_meas')}
+          </div>
+
+          <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Прогресс рабочих весов</h4>
+            ${uniqueEx.length === 0 ? `<p class="text-xs text-gray-500">Записей весов пока нет.</p>` : `
+              <select onchange="clientSession.progressExercise=this.value; renderClientPortal();" class="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-xs font-bold text-white outline-none">
+                ${uniqueEx.map(n => `<option value="${escapeHTML(n)}" ${n === clientSession.progressExercise ? 'selected' : ''}>${escapeHTML(n)}</option>`).join('')}
+              </select>
+              ${buildSVGLineChart(exPts, 'cp_ex')}
+            `}
+          </div>
+        `;
+      } else if (tab === 'timer') {
+        body.innerHTML = `
+          <div class="bg-[#1A1D24] border border-[#282C37] rounded-3xl p-6 text-center space-y-4">
+            <div class="text-xs font-semibold uppercase tracking-wider text-gray-400">Таймер отдыха между подходами</div>
+            <div class="text-5xl font-black text-amber-400 tabular-nums" id="cp-timer-display">${formatTime(timerRemaining)}</div>
+            <div class="grid grid-cols-4 gap-2">
+              <button onclick="setTimerPreset(60); renderClientPortal();" class="py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-xs font-bold text-white">60с</button>
+              <button onclick="setTimerPreset(90); renderClientPortal();" class="py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-xs font-bold text-white">90с</button>
+              <button onclick="setTimerPreset(120); renderClientPortal();" class="py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-xs font-bold text-white">2м</button>
+              <button onclick="setTimerPreset(180); renderClientPortal();" class="py-2.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-xs font-bold text-white">3м</button>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <button onclick="toggleTimer(); renderClientPortal();" class="bg-amber-500 text-[#0F1115] font-extrabold py-3.5 rounded-2xl text-sm">
+                ${timerRunning ? 'Пауза' : 'Старт'}
+              </button>
+              <button onclick="resetTimer(); renderClientPortal();" class="bg-[#0F1115] border border-[#282C37] text-gray-200 font-bold py-3.5 rounded-2xl text-sm">
+                Сброс
+              </button>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function toggleClientPortalSet(exId, setIdx) {
+      const c = clientSession.clientData;
+      const day = c?.workouts?.find(d => d.id === clientSession.selectedDayId);
+      const ex = day?.exercises?.find(e => e.id === exId);
+      if (!ex) return;
+      if (!Array.isArray(ex.completedSets)) ex.completedSets = new Array(ex.sets).fill(false);
+      ex.completedSets[setIdx] = !ex.completedSets[setIdx];
+      if (navigator.vibrate) navigator.vibrate(25);
+      renderClientPortal();
+    }
+
+    // ==================== 1. ВКЛАДКА: КЛИЕНТЫ (ТРЕНЕР) ====================
     function setClientFilter(mode) {
       clientFilter = mode;
       ['all', 'active', 'expiring', 'absent'].forEach(f => {
@@ -1429,7 +2004,9 @@
         if (clientFilter === 'absent' && !(vStats.daysSinceLast !== null && vStats.daysSinceLast > 7)) return false;
 
         if (!query) return true;
-        return c.name.toLowerCase().includes(query) || (c.goal && c.goal.toLowerCase().includes(query));
+        return c.name.toLowerCase().includes(query)
+          || (c.goal && c.goal.toLowerCase().includes(query))
+          || (c.shareCode && c.shareCode.toLowerCase().includes(query));
       });
 
       const container = document.getElementById('clients-list');
@@ -1444,6 +2021,7 @@
       }
 
       container.innerHTML = filtered.map(c => {
+        const shareCode = ensureClientShareCode(c);
         const subInfo = getClientSubInfo(c);
         const vStats = getClientVisitStats(c);
 
@@ -1455,7 +2033,6 @@
         };
         const badgeStyle = badgeMap[subInfo.status];
 
-        // Прогресс-бар абонемента
         let progressBarHTML = '';
         if (subInfo.hasSub && subInfo.sub) {
           const pct = subInfo.isUnlimited
@@ -1474,7 +2051,6 @@
             </div>`;
         }
 
-        // Последний визит
         let visitBadge = '<span class="text-gray-500">Визитов не было</span>';
         if (vStats.lastVisitDate) {
           const isAbsent = vStats.daysSinceLast > 7;
@@ -1485,11 +2061,11 @@
 
         return `
           <div class="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3 transition">
-            <!-- Шапка карточки -->
             <div class="flex items-start justify-between gap-2 cursor-pointer" onclick="openClientDetail('${c.id}', 'overview')">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <h3 class="text-base font-extrabold text-white truncate">${escapeHTML(c.name)}</h3>
+                  <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#0F1115] border border-[#282C37] text-amber-400 shrink-0">${shareCode}</span>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 mt-1">
                   <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/25">
@@ -1501,7 +2077,6 @@
                 </div>
               </div>
 
-              <!-- Бейдж остатка занятий -->
               <div class="px-2.5 py-1.5 rounded-xl border text-center shrink-0 ${badgeStyle}">
                 <div class="text-xs font-black leading-none">${subInfo.isUnlimited ? '∞' : subInfo.remaining}</div>
                 <div class="text-[10px] font-semibold mt-0.5">${subInfo.hasSub ? (subInfo.isUnlimited ? 'безлим' : 'ост.') : 'нет'}</div>
@@ -1515,7 +2090,6 @@
               <span class="text-gray-400">За 30 дн: <strong class="text-white">${vStats.visitsLast30}</strong> тр.</span>
             </div>
 
-            <!-- Кнопки быстрых действий -->
             <div class="grid grid-cols-4 gap-1.5">
               <button onclick="openVisitModal('${c.id}')" class="bg-amber-500 hover:bg-amber-400 active:scale-95 py-2.5 rounded-xl text-xs font-extrabold text-[#0F1115] transition">
                 + Визит
@@ -1523,8 +2097,8 @@
               <button onclick="openSubModal('${c.id}')" class="bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 py-2.5 rounded-xl text-xs font-bold text-amber-400 transition">
                 Абонемент
               </button>
-              <button onclick="openClientDetail('${c.id}', 'progress')" class="bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 py-2.5 rounded-xl text-xs font-bold text-gray-200 transition">
-                Прогресс
+              <button onclick="copyClientAccessInvite('${c.id}')" class="bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 py-2.5 rounded-xl text-xs font-bold text-emerald-400 transition">
+                Код 📲
               </button>
               <button onclick="openClientDetail('${c.id}', 'overview')" class="bg-[#0F1115] hover:bg-[#1f232b] border border-[#282C37] active:scale-95 py-2.5 rounded-xl text-xs font-bold text-gray-200 transition">
                 Карта →
@@ -1533,6 +2107,29 @@
           </div>
         `;
       }).join('');
+    }
+
+    function copyClientAccessInvite(clientId) {
+      const c = appState.clients.find(item => item.id === clientId);
+      if (!c) return;
+      const code = ensureClientShareCode(c);
+      saveState(c.id);
+
+      const inviteText = `👋 Привет, ${c.name}!\nТвоя личная карточка в приложении CoachPro готова.\n\n1. Открой приложение CoachPro\n2. Нажми «Я клиент» в правом верхнем углу\n3. Введи свой персональный код доступа: ${code}\n\nТам будут твоя программа тренировок, абонемент и графики прогресса 💪`;
+
+      const ta = document.createElement('textarea');
+      ta.value = inviteText;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`📲 Код ${code} и инструкция скопированы!`);
+      } catch (e) {
+        showToast(`Код клиента: ${code}`);
+      }
+      document.body.removeChild(ta);
     }
 
     function openClientModal(clientId = null) {
@@ -1580,16 +2177,18 @@
         notes: document.getElementById('c-notes').value.trim()
       };
 
+      let targetId = id;
       if (id) {
         const idx = appState.clients.findIndex(c => c.id === id);
         if (idx !== -1) {
           appState.clients[idx] = { ...appState.clients[idx], ...payload };
         }
-        showToast('Карточка клиента обновлена');
+        showToast('Карточка клиента обновлена и отправлена в облако');
         if (activeDetailClientId === id) renderDetailContent();
       } else {
         const newClient = {
           id: 'c_' + Date.now(),
+          shareCode: generateShareCode(),
           ...payload,
           kbju: null,
           subscriptions: [],
@@ -1602,26 +2201,26 @@
           exerciseLogs: [],
           workouts: []
         };
+        ensureClientShareCode(newClient);
         appState.clients.unshift(newClient);
         appState.selectedClientId = newClient.id;
-        showToast('Клиент добавлен');
+        targetId = newClient.id;
+        showToast(`Клиент добавлен (код доступа: ${newClient.shareCode})`);
       }
 
-      saveState();
+      saveState(targetId);
       closeModal('modal-client');
       renderClients();
     }
 
-    // ==================== ДЕТАЛЬНАЯ КАРТОЧКА КЛИЕНТА (6 ВНУТРЕННИХ ТАБОВ) ====================
+    // ==================== ДЕТАЛЬНАЯ КАРТОЧКА КЛИЕНТА ====================
     function openClientDetail(clientId, tab = 'overview') {
       const c = appState.clients.find(item => item.id === clientId);
       if (!c) return;
 
       activeDetailClientId = clientId;
       activeDetailTab = tab;
-      selectedChartPointIndex = null;
 
-      // Инициализируем выбранное упражнение для графика прогресса
       const uniqueEx = [...new Set((c.exerciseLogs || []).map(l => l.exerciseName))];
       selectedProgressExercise = uniqueEx[0] || '';
 
@@ -1631,7 +2230,6 @@
 
     function switchDetailTab(tab) {
       activeDetailTab = tab;
-      selectedChartPointIndex = null;
 
       ['overview', 'subs', 'visits', 'measurements', 'progress', 'program'].forEach(t => {
         const btn = document.getElementById(`dtab-${t}`);
@@ -1673,8 +2271,8 @@
       }
     }
 
-    // --- ТАБ 1: ОБЗОР ---
     function renderDetailOverview(c, subInfo) {
+      const shareCode = ensureClientShareCode(c);
       const vStats = getClientVisitStats(c);
       const waClean = (c.phone || '').replace(/[^\d]/g, '');
       const mList = c.measurements || [];
@@ -1683,7 +2281,18 @@
       const weightDiff = (firstWeight != null && lastWeight != null) ? +(lastWeight - firstWeight).toFixed(1) : null;
 
       return `
-        <!-- Быстрые действия в карте -->
+        <!-- Карточка облачного доступа для клиента -->
+        <div class="bg-gradient-to-r from-[#1f232c] to-[#14171d] border border-emerald-500/35 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Доступ клиента в приложение</div>
+            <div class="text-lg font-black text-white tracking-wider mt-0.5">${shareCode}</div>
+            <div class="text-[11px] text-gray-400">Клиент видит только свою карточку</div>
+          </div>
+          <button onclick="copyClientAccessInvite('${c.id}')" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-[#0F1115] font-extrabold px-3.5 py-2.5 rounded-xl text-xs shrink-0 transition">
+            📲 Скопировать
+          </button>
+        </div>
+
         <div class="grid grid-cols-3 gap-2">
           <button onclick="openVisitModal('${c.id}')" class="bg-amber-500 text-[#0F1115] font-extrabold py-2.5 px-2 rounded-xl text-xs active:scale-95 transition">
             + Визит
@@ -1696,7 +2305,6 @@
           </button>
         </div>
 
-        <!-- Сводка ключевых показателей -->
         <div class="grid grid-cols-2 gap-2.5">
           <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3">
             <div class="text-[11px] text-gray-400">Активный абонемент</div>
@@ -1733,7 +2341,6 @@
           </div>
         </div>
 
-        <!-- Анкета и заметки -->
         <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 space-y-2 text-xs">
           <div class="flex justify-between text-gray-400">
             <span>Возраст / Рост:</span>
@@ -1749,7 +2356,6 @@
             </div>` : ''}
         </div>
 
-        <!-- Связь и удаление -->
         <div class="flex gap-2">
           ${waClean ? `
             <a href="https://wa.me/${waClean}" target="_blank" rel="noopener" class="flex-1 bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-bold py-3 rounded-xl text-xs text-center">
@@ -1762,8 +2368,7 @@
       `;
     }
 
-    // --- ТАБ 2: АБОНЕМЕНТЫ ---
-    function renderDetailSubs(c, subInfo) {
+    function renderDetailSubs(c) {
       const subs = [...(c.subscriptions || [])].reverse();
       return `
         <button onclick="openSubModal('${c.id}')" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3 rounded-xl text-xs shadow-lg shadow-amber-500/15 transition">
@@ -1819,7 +2424,6 @@
       `;
     }
 
-    // --- ТАБ 3: ДАТЫ ПОСЕЩЕНИЙ ---
     function renderDetailVisits(c) {
       const vStats = getClientVisitStats(c);
       return `
@@ -1866,7 +2470,6 @@
       `;
     }
 
-    // --- ТАБ 4: РАСШИРЕННЫЕ ЗАМЕРЫ ---
     function renderDetailMeasurements(c) {
       const mList = [...(c.measurements || [])].sort((a, b) => a.date.localeCompare(b.date));
       const first = mList[0] || null;
@@ -1948,7 +2551,6 @@
       `;
     }
 
-    // --- ТАБ 5: ПРОГРЕСС ПО ЗАМЕРАМ И УПРАЖНЕНИЯМ (SVG-ГРАФИКИ + PR) ---
     function renderDetailProgress(c) {
       const metrics = [
         { key: 'weight', label: 'Вес (кг)' },
@@ -1969,7 +2571,6 @@
         subLabel: `${m[selectedProgressMetric]}`
       }));
 
-      // Упражнения и личные рекорды
       const logs = [...(c.exerciseLogs || [])].sort((a, b) => a.date.localeCompare(b.date));
       const uniqueExercises = [...new Set(logs.map(l => l.exerciseName))];
       if (uniqueExercises.length > 0 && !uniqueExercises.includes(selectedProgressExercise)) {
@@ -1984,7 +2585,6 @@
         subLabel: `${l.weight} кг × ${l.reps} (1ПМ: ${l.e1rm || calcEpley1RM(l.weight, l.reps)} кг)`
       }));
 
-      // Таблица личных рекордов (PR) по всем упражнениям клиента
       const prMap = {};
       logs.forEach(l => {
         const e1rm = l.e1rm || calcEpley1RM(l.weight, l.reps);
@@ -1995,13 +2595,11 @@
       const prList = Object.values(prMap);
 
       return `
-        <!-- БЛОК 1: ГРАФИК ЗАМЕРОВ -->
         <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between">
             <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Динамика антропометрии</h4>
           </div>
 
-          <!-- Переключатель метрик -->
           <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
             ${metrics.map(m => `
               <button onclick="setProgressMetric('${m.key}')"
@@ -2016,7 +2614,6 @@
           ${buildSVGLineChart(measChartPoints, 'meas')}
         </div>
 
-        <!-- БЛОК 2: ПРОГРЕСС В УПРАЖНЕНИЯХ -->
         <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <h4 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Рост рабочих весов</h4>
@@ -2038,7 +2635,6 @@
           `}
         </div>
 
-        <!-- БЛОК 3: ТАБЛИЦА ЛИЧНЫХ РЕКОРДОВ (PR) -->
         <div class="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3.5 space-y-2.5">
           <h4 class="text-xs font-extrabold uppercase tracking-wider text-gray-400">🏆 Личные рекорды клиента (PR)</h4>
           ${prList.length === 0 ? `
@@ -2063,7 +2659,6 @@
       `;
     }
 
-    // Построитель чистого адаптивного SVG-графика с интерактивными точками
     function buildSVGLineChart(points, chartType) {
       if (!points || points.length === 0) {
         return `<div class="h-36 flex items-center justify-center text-xs text-gray-500">Недостаточно данных для графика</div>`;
@@ -2099,7 +2694,6 @@
 
       return `
         <div class="space-y-2">
-          <!-- Мин / Макс / Дельта -->
           <div class="grid grid-cols-3 gap-1.5 text-center text-[11px]">
             <div class="bg-[#1A1D24] rounded-lg py-1.5">
               <span class="text-gray-400">Мин:</span> <strong class="text-white">${minVal}</strong>
@@ -2122,7 +2716,6 @@
                 </linearGradient>
               </defs>
 
-              <!-- Горизонтальные направляющие -->
               <line x1="${padX}" y1="${padY}" x2="${width - padX}" y2="${padY}" stroke="#282C37" stroke-dasharray="3 3" stroke-width="1"/>
               <line x1="${padX}" y1="${height - padY}" x2="${width - padX}" y2="${height - padY}" stroke="#282C37" stroke-dasharray="3 3" stroke-width="1"/>
 
@@ -2153,7 +2746,6 @@
       renderDetailContent();
     }
 
-    // --- ТАБ 6: ПРОГРАММА В КАРТОЧКЕ КЛИЕНТА ---
     function renderDetailProgram(c) {
       const days = c.workouts || [];
       return `
@@ -2247,13 +2839,13 @@
       if (!Array.isArray(c.subscriptions)) c.subscriptions = [];
       c.subscriptions.push(newSub);
 
-      saveState();
+      saveState(clientId);
       closeModal('modal-sub');
       renderClients();
       if (activeDetailClientId === clientId && !document.getElementById('modal-client-detail').classList.contains('hidden')) {
         renderDetailContent();
       }
-      showToast(`Абонемент «${newSub.title}» активирован`);
+      showToast(`Абонемент «${newSub.title}» активирован и отправлен в облако`);
     }
 
     function markSubPaid(clientId, subId) {
@@ -2262,7 +2854,7 @@
       if (!s) return;
       s.paymentStatus = 'paid';
       s.paidAmount = s.price;
-      saveState();
+      saveState(clientId);
       renderDetailContent();
       renderClients();
       showToast('Оплата отмечена полностью');
@@ -2272,13 +2864,12 @@
       const c = appState.clients.find(item => item.id === clientId);
       if (!c) return;
       c.subscriptions = c.subscriptions.filter(s => s.id !== subId);
-      saveState();
+      saveState(clientId);
       renderDetailContent();
       renderClients();
       showToast('Абонемент удалён');
     }
 
-    // --- ВИЗИТЫ ---
     function openVisitModal(clientId) {
       const c = appState.clients.find(item => item.id === clientId);
       if (!c) return;
@@ -2331,7 +2922,7 @@
         subId: linkedSubId
       });
 
-      saveState();
+      saveState(clientId);
       closeModal('modal-visit');
       renderClients();
       if (activeDetailClientId === clientId && !document.getElementById('modal-client-detail').classList.contains('hidden')) {
@@ -2346,20 +2937,18 @@
       const visit = c.visits.find(v => v.id === visitId);
       if (!visit) return;
 
-      // Возвращаем занятие в абонемент, если оно было списано
       if (visit.subId) {
         const sub = c.subscriptions.find(s => s.id === visit.subId);
         if (sub && sub.used > 0) sub.used -= 1;
       }
 
       c.visits = c.visits.filter(v => v.id !== visitId);
-      saveState();
+      saveState(clientId);
       renderDetailContent();
       renderClients();
       showToast('Запись визита удалена, занятие возвращено');
     }
 
-    // --- РАСШИРЕННЫЕ ЗАМЕРЫ ---
     function openMeasurementModal(clientId) {
       const c = appState.clients.find(item => item.id === clientId);
       if (!c) return;
@@ -2409,11 +2998,11 @@
       c.measurements.sort((a, b) => a.date.localeCompare(b.date));
       c.currentWeight = c.measurements[c.measurements.length - 1].weight;
 
-      saveState();
+      saveState(clientId);
       closeModal('modal-measurement');
       renderClients();
       if (activeDetailClientId === clientId) renderDetailContent();
-      showToast('Замер успешно сохранён');
+      showToast('Замер сохранён и синхронизирован');
     }
 
     function deleteMeasurement(clientId, date, weight) {
@@ -2424,13 +3013,12 @@
       if (c.measurements.length > 0) {
         c.currentWeight = c.measurements[c.measurements.length - 1].weight;
       }
-      saveState();
+      saveState(clientId);
       renderDetailContent();
       renderClients();
       showToast('Замер удалён');
     }
 
-    // --- РУЧНАЯ ЗАПИСЬ ПРОГРЕССА В УПРАЖНЕНИИ ---
     function openManualExLogModal(clientId) {
       const c = appState.clients.find(item => item.id === clientId);
       if (!c) return;
@@ -2473,7 +3061,7 @@
       });
 
       selectedProgressExercise = exerciseName;
-      saveState();
+      saveState(clientId);
       closeModal('modal-ex-log');
       renderDetailContent();
       showToast(`Записано: ${exerciseName} — ${weight} кг × ${reps}`);
@@ -2620,14 +3208,13 @@
               ✅ Завершить и сохранить тренировку
             </button>
             <p class="text-[11px] text-gray-400 text-center mt-1.5">
-              Запишет дату посещения, спишет 1 тренировку с абонемента и обновит графики весов
+              Запишет дату посещения, спишет 1 тренировку и обновит карту клиента в облаке
             </p>
           </div>
         ` : ''}
       `;
     }
 
-    // Автоматическая фиксация тренировки, визита, списания абонемента и прогресса весов
     function completeAndSaveWorkout() {
       const client = appState.clients.find(c => c.id === appState.selectedClientId);
       const day = client?.workouts?.find(d => d.id === appState.selectedDayId);
@@ -2635,7 +3222,6 @@
 
       const today = todayISO();
 
-      // 1. Записываем выполненные упражнения в историю прогресса (если отмечен хотя бы 1 подход или все упражнения дня)
       const anyChecked = day.exercises.some(ex => Array.isArray(ex.completedSets) && ex.completedSets.some(Boolean));
       const targetExercises = anyChecked
         ? day.exercises.filter(ex => Array.isArray(ex.completedSets) && ex.completedSets.some(Boolean))
@@ -2658,12 +3244,10 @@
         }
       });
 
-      // Сбрасываем галочки подходов для следующей тренировки
       day.exercises.forEach(ex => {
         ex.completedSets = new Array(Number(ex.sets || 3)).fill(false);
       });
 
-      // 2. Списываем 1 занятие с активного абонемента
       let linkedSubId = null;
       if (client.subscriptions?.length > 0) {
         const lastSub = client.subscriptions[client.subscriptions.length - 1];
@@ -2673,7 +3257,6 @@
         }
       }
 
-      // 3. Записываем дату посещения
       if (!Array.isArray(client.visits)) client.visits = [];
       client.visits.push({
         id: 'v_' + Date.now(),
@@ -2682,9 +3265,9 @@
         subId: linkedSubId
       });
 
-      saveState();
+      saveState(client.id);
       renderWorkoutsTab();
-      showToast(`🔥 Тренировка сохранена! Визит и веса зафиксированы`);
+      showToast(`🔥 Тренировка сохранена и обновлена у клиента`);
     }
 
     function onWorkoutClientChange() {
@@ -2720,7 +3303,7 @@
       const newDay = { id: 'day_' + Date.now(), name, exercises: [] };
       client.workouts.push(newDay);
       appState.selectedDayId = newDay.id;
-      saveState();
+      saveState(client.id);
       closeModal('modal-add-day');
       renderWorkoutsTab();
       showToast('Тренировочный день создан');
@@ -2732,7 +3315,7 @@
       openConfirmDialog('Удалить тренировочный день?', 'Все упражнения внутри этого дня будут удалены.', () => {
         client.workouts = client.workouts.filter(d => d.id !== appState.selectedDayId);
         appState.selectedDayId = client.workouts[0]?.id || null;
-        saveState();
+        saveState(client.id);
         renderWorkoutsTab();
         showToast('День удалён');
       });
@@ -2843,7 +3426,7 @@
       const added = templates[type] || [];
       client.workouts.push(...added);
       appState.selectedDayId = added[0]?.id || appState.selectedDayId;
-      saveState();
+      saveState(client.id);
       closeModal('modal-templates');
       renderWorkoutsTab();
       showToast('Шаблон добавлен в программу');
@@ -2911,7 +3494,7 @@
         });
       }
 
-      saveState();
+      saveState(client.id);
       closeModal('modal-exercise');
       renderWorkoutsTab();
       showToast('Упражнение сохранено');
@@ -2922,7 +3505,7 @@
       const day = client?.workouts?.find(d => d.id === appState.selectedDayId);
       if (!day) return;
       day.exercises = day.exercises.filter(e => e.id !== exId);
-      saveState();
+      saveState(client.id);
       renderWorkoutsTab();
       showToast('Упражнение удалено');
     }
@@ -2951,7 +3534,7 @@
         ex.bestWeight = ex.weight;
         showToast(`🔥 Новый рекорд: ${ex.bestWeight} кг!`);
       }
-      saveState();
+      saveState(client.id);
       renderWorkoutsTab();
     }
 
@@ -3017,6 +3600,8 @@
       const formatted = formatTime(timerRemaining);
       document.getElementById('timer-display').textContent = formatted;
       document.getElementById('header-timer-text').textContent = formatted;
+      const cpTimer = document.getElementById('cp-timer-display');
+      if (cpTimer) cpTimer.textContent = formatted;
 
       const circumference = 326.72;
       const ratio = timerTotal > 0 ? (timerRemaining / timerTotal) : 0;
@@ -3180,7 +3765,7 @@
         return;
       }
       c.kbju = { ...lastCalculatedKBJU };
-      saveState();
+      saveState(c.id);
       showToast(`КБЖУ (${c.kbju.kcal} ккал) сохранено для ${c.name}`);
     }
 
@@ -3268,10 +3853,12 @@
             throw new Error('Неверный формат файла');
           }
           appState = parsed;
+          appState.clients.forEach(c => ensureClientShareCode(c));
           saveState();
+          syncAllClientsToCloud(false);
           renderClients();
           renderDataStats();
-          showToast('✅ База успешно восстановлена!');
+          showToast('✅ База восстановлена и отправлена в облако!');
         } catch (err) {
           showToast('❌ Ошибка: повреждённый JSON-файл');
         }
@@ -3293,17 +3880,18 @@
     }
 
     function restoreDemoData() {
-      openConfirmDialog('Загрузить демо-данные?', 'Текущая база будет заменена демонстрационными клиентами с графиками замеров, посещениями и абонементами.', () => {
+      openConfirmDialog('Загрузить демо-данные?', 'Текущая база будет заменена демонстрационными клиентами с кодами синхронизации.', () => {
         appState = getInitialDemoData();
         saveState();
+        syncAllClientsToCloud(false);
         renderClients();
         renderDataStats();
-        showToast('Расширенная демо-база загружена');
+        showToast('Демо-база загружена');
       });
     }
 
     function openConfirmReset() {
-      openConfirmDialog('Удалить ВСЕ данные?', 'Все клиенты, абонементы, посещения, замеры и программы будут безвозвратно удалены из памяти телефона.', () => {
+      openConfirmDialog('Удалить ВСЕ данные?', 'Все клиенты, абонементы, посещения, замеры и программы будут удалены из памяти телефона.', () => {
         appState = {
           isDemo: false,
           clients: [],
@@ -3319,6 +3907,8 @@
 
     function deleteClientConfirm(clientId) {
       openConfirmDialog('Удалить клиента?', 'Карточка клиента, абонементы, замеры и прогресс будут удалены безвозвратно.', () => {
+        const target = appState.clients.find(c => c.id === clientId);
+        if (target?.shareCode) deleteClientCardFromCloud(target.shareCode);
         appState.clients = appState.clients.filter(c => c.id !== clientId);
         if (appState.selectedClientId === clientId) {
           appState.selectedClientId = appState.clients[0]?.id || null;
@@ -3350,12 +3940,44 @@
         .replace(/"/g, '&quot;');
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       loadState();
-      renderClients();
       calculateKBJU();
       calculate1RM();
       updateTimerUI();
+
+      // Проверяем параметр ссылки ?code=CP-XXXX или сохранённую сессию клиента
+      const params = new URLSearchParams(window.location.search);
+      const urlCode = params.get('code') || params.get('client');
+      let savedSession = null;
+      try {
+        const rawSess = localStorage.getItem(CLIENT_SESSION_KEY);
+        if (rawSess) savedSession = JSON.parse(rawSess);
+      } catch (e) {}
+
+      if (urlCode) {
+        const clean = urlCode.trim().toUpperCase();
+        const cloudRow = await fetchClientCardFromCloud(clean);
+        if (cloudRow?.client_data) {
+          enterClientMode(clean, cloudRow.client_data);
+          return;
+        }
+      } else if (savedSession && savedSession.shareCode && savedSession.clientData) {
+        enterClientMode(savedSession.shareCode, savedSession.clientData);
+        syncClientPortalNow(false);
+        return;
+      }
+
+      renderClients();
+      // Фоново выгружаем карточки тренера в Supabase при запуске
+      syncAllClientsToCloud(false);
+    });
+
+    // Автообновление данных клиента при возврате в приложение
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && clientSession.active) {
+        syncClientPortalNow(false);
+      }
     });
   </script>
 </body>
