@@ -65,6 +65,7 @@
     const CLIENT_PORTAL_BASE_URL = 'https://rfit0305.github.io/CoachPro/';
 
     const STORAGE_KEY_V3 = 'coachpro_v3_state';
+    const SAFETY_BACKUP_KEY = 'coachpro_v3_safety_snapshot';
     const LEGACY_KEYS = ['coachpro_trainer_app_v2', 'coachpro_trainer_app_v1'];
     const CLIENT_SESSION_KEY = 'coachpro_v3_client_session';
 
@@ -177,7 +178,9 @@
           price,
           paidAmount,
           currency: s.currency || '₸',
-          paymentStatus: status
+          paymentStatus: status,
+          frozenDays: Number(s.frozenDays) || 0,
+          isFrozen: Boolean(s.isFrozen)
         };
       }) : [];
 
@@ -195,6 +198,11 @@
         targetWeight: raw.targetWeight ?? null,
         notes: raw.notes || '',
         kbju: raw.kbju || null,
+        supplements: raw.supplements || { waterLiters: 2.5, items: '' },
+        slotSchedule: Array.isArray(raw.slotSchedule) ? raw.slotSchedule : [],
+        bookings: Array.isArray(raw.bookings) ? raw.bookings : [],
+        photoLogs: Array.isArray(raw.photoLogs) ? raw.photoLogs : [],
+        billingHistory: Array.isArray(raw.billingHistory) ? raw.billingHistory : [],
         subscriptions: subs,
         visits: Array.isArray(raw.visits) ? raw.visits : [],
         measurements: Array.isArray(raw.measurements) ? raw.measurements : [],
@@ -203,108 +211,47 @@
       };
     }
 
-    function loadInitialState() {
+    function parseStatePayload(rawText) {
+      if (!rawText) return null;
+      const parsed = JSON.parse(rawText);
+      const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.clients) ? parsed.clients : null);
+      if (!list) return null;
       const codes = new Set();
+      const clients = list.map(c => normalizeClient(c, codes));
+      return {
+        clients,
+        selectedClientId: parsed.selectedClientId || clients[0]?.id || null,
+        selectedDayId: parsed.selectedDayId || clients[0]?.workouts?.[0]?.id || null,
+        openSlots: Array.isArray(parsed.openSlots) ? parsed.openSlots : [],
+        savedAt: parsed.savedAt || null
+      };
+    }
 
-      try {
-        const v3Raw = localStorage.getItem(STORAGE_KEY_V3);
-        if (v3Raw) {
-          const parsed = JSON.parse(v3Raw);
-          if (parsed && Array.isArray(parsed.clients)) {
-            return {
-              clients: parsed.clients.map(c => normalizeClient(c, codes)),
-              selectedClientId: parsed.selectedClientId || parsed.clients[0]?.id || null,
-              selectedDayId: parsed.selectedDayId || null
-            };
-          }
-        }
-      } catch (e) {}
-
-      for (const key of LEGACY_KEYS) {
+    function loadInitialState() {
+      const candidates = [STORAGE_KEY_V3, SAFETY_BACKUP_KEY, ...LEGACY_KEYS];
+      for (const key of candidates) {
         try {
-          const oldRaw = localStorage.getItem(key);
-          if (oldRaw) {
-            const parsed = JSON.parse(oldRaw);
-            if (parsed && Array.isArray(parsed.clients)) {
-              const migrated = {
-                clients: parsed.clients.map(c => normalizeClient(c, codes)),
-                selectedClientId: parsed.selectedClientId || parsed.clients[0]?.id || null,
-                selectedDayId: parsed.selectedDayId || null
-              };
-              localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(migrated));
-              return migrated;
+          const raw = localStorage.getItem(key);
+          const restored = parseStatePayload(raw);
+          if (restored) {
+            if (key !== STORAGE_KEY_V3) {
+              localStorage.setItem(STORAGE_KEY_V3, JSON.stringify({ ...restored, savedAt: new Date().toISOString() }));
             }
+            return restored;
           }
         } catch (e) {}
       }
 
-      const demoClient = normalizeClient({
-        id: 'c_demo_1',
-        shareCode: createUniqueShareCode(codes),
-        name: 'Артём Волков',
-        phone: '+77015551234',
-        goal: 'Набор массы',
-        age: 27,
-        height: 182,
-        startDate: addDaysISO(todayISO(), -25),
-        startWeight: 75.0,
-        currentWeight: 77.2,
-        targetWeight: 82.0,
-        notes: 'Акцент на верх груди и спину. Контроль техники в жиме.',
-        kbju: { kcal: 2950, protein: 165, fat: 80, carbs: 390 },
-        subscriptions: [{
-          id: 'sub_demo_1',
-          title: '12 занятий',
-          total: 12,
-          used: 4,
-          startDate: addDaysISO(todayISO(), -14),
-          paidDate: addDaysISO(todayISO(), -14),
-          endDate: addDaysISO(todayISO(), 16),
-          price: 45000,
-          paidAmount: 45000,
-          currency: '₸',
-          paymentStatus: 'paid'
-        }],
-        visits: [
-          { id: 'v1', date: addDaysISO(todayISO(), -10), note: 'Грудь + трицепс', subId: 'sub_demo_1' },
-          { id: 'v2', date: addDaysISO(todayISO(), -5), note: 'Спина + бицепс', subId: 'sub_demo_1' },
-          { id: 'v3', date: addDaysISO(todayISO(), -2), note: 'Ноги + плечи', subId: 'sub_demo_1' }
-        ],
-        measurements: [
-          { date: addDaysISO(todayISO(), -25), weight: 75.0, waist: 79, chest: 99, hips: 96, bicepsL: 35, bicepsR: 35.5, thighL: 56, thighR: 56.5, calf: 37, note: 'Старт цикла' },
-          { date: todayISO(), weight: 77.2, waist: 79.5, chest: 101.5, hips: 97.5, bicepsL: 36.5, bicepsR: 37, thighL: 58, thighR: 58.5, calf: 38, note: 'Текущий замер' }
-        ],
-        exerciseLogs: [
-          { id: 'el1', exerciseName: 'Жим штанги лёжа', date: addDaysISO(todayISO(), -10), weight: 80, reps: 8, e1rm: calcEpley1RM(80, 8) },
-          { id: 'el2', exerciseName: 'Жим штанги лёжа', date: addDaysISO(todayISO(), -2), weight: 87.5, reps: 7, e1rm: calcEpley1RM(87.5, 7) },
-          { id: 'el3', exerciseName: 'Жим гантелей на наклонной 30°', date: addDaysISO(todayISO(), -10), weight: 24, reps: 12, e1rm: calcEpley1RM(24, 12) },
-          { id: 'el4', exerciseName: 'Жим гантелей на наклонной 30°', date: addDaysISO(todayISO(), -2), weight: 28, reps: 10, e1rm: calcEpley1RM(28, 10) }
-        ],
-        workouts: [
-          {
-            id: 'd_demo_1',
-            name: 'День 1 — Грудь / Трицепс',
-            exercises: [
-              { id: 'e_demo_1', name: 'Жим штанги лёжа', sets: 4, reps: '8', weight: 87.5, bestWeight: 87.5, note: 'Пауза на груди 1 сек, сводить лопатки', completedSets: [false, false, false, false] },
-              { id: 'e_demo_2', name: 'Жим гантелей на наклонной 30°', sets: 3, reps: '10-12', weight: 28, bestWeight: 28, note: 'Темп 3-1-1, без полного выпрямления локтей', completedSets: [false, false, false] },
-              { id: 'e_demo_3', name: 'Разгибания на блоке с канатом', sets: 3, reps: '12-15', weight: 25, bestWeight: 25, note: 'Разводить концы каната в нижней точке', completedSets: [false, false, false] }
-            ]
-          },
-          {
-            id: 'd_demo_2',
-            name: 'День 2 — Спина / Бицепс',
-            exercises: [
-              { id: 'e_demo_4', name: 'Тяга верхнего блока широким хватом', sets: 4, reps: '10-12', weight: 65, bestWeight: 65, note: 'Тянуть к ключицам, не раскачиваться', completedSets: [false, false, false, false] },
-              { id: 'e_demo_5', name: 'Тяга штанги в наклоне', sets: 3, reps: '8-10', weight: 75, bestWeight: 75, note: 'Корпус под 45°, тянуть к поясу', completedSets: [false, false, false] }
-            ]
-          }
-        ]
-      }, codes);
-
       return {
-        clients: [demoClient],
-        selectedClientId: demoClient.id,
-        selectedDayId: 'd_demo_1'
+        clients: [],
+        selectedClientId: null,
+        selectedDayId: null,
+        openSlots: [
+          { id: 'slot_def_1', date: addDaysISO(todayISO(), 1), time: '14:00', bookedByClientId: null },
+          { id: 'slot_def_2', date: addDaysISO(todayISO(), 1), time: '15:00', bookedByClientId: null },
+          { id: 'slot_def_3', date: addDaysISO(todayISO(), 1), time: '16:30', bookedByClientId: null }
+        ],
+        savedAt: null
       };
     }
 
@@ -325,6 +272,24 @@
             client_data: client,
             updated_at: new Date().toISOString()
           })
+        });
+        return res.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function deleteClientCloud(shareCode) {
+      const code = String(shareCode || '').trim().toUpperCase();
+      if (!code) return false;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/client_cards?share_code=eq.${encodeURIComponent(code)}`, {
+          method: 'DELETE',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json'
+          }
         });
         return res.ok;
       } catch (e) {
@@ -358,24 +323,28 @@
     function getSubInfo(client) {
       const subs = client.subscriptions || [];
       if (!subs.length) {
-        return { hasSub: false, status: 'none', label: 'Нет абонемента', remaining: 0, total: 0, isUnlimited: false, daysLeft: 0, hasDebt: false, sub: null };
+        return { hasSub: false, status: 'none', label: 'Нет абонемента', remaining: 0, total: 0, isUnlimited: false, daysLeft: 0, hasDebt: false, isFrozen: false, sub: null };
       }
       const sub = subs[subs.length - 1];
       const daysLeft = daysBetween(todayISO(), sub.endDate);
       const isUnlimited = Number(sub.total) >= 900;
       const remaining = isUnlimited ? 999 : Math.max(0, Number(sub.total) - Number(sub.used || 0));
       const hasDebt = sub.paymentStatus === 'debt' || sub.paymentStatus === 'partial';
+      const isFrozen = Boolean(sub.isFrozen);
 
       let status = 'green';
       let label = isUnlimited ? `Безлимит (${Math.max(0, daysLeft)} дн.)` : `${remaining} из ${sub.total} трен.`;
-      if ((!isUnlimited && remaining <= 0) || daysLeft < 0) {
+      if (isFrozen) {
+        status = 'warning';
+        label += ' • Заморожен';
+      } else if ((!isUnlimited && remaining <= 0) || daysLeft < 0) {
         status = 'danger';
         label = daysLeft < 0 ? 'Просрочен' : 'Закончился';
       } else if ((!isUnlimited && remaining <= 2) || daysLeft <= 3 || hasDebt) {
         status = 'warning';
         if (hasDebt) label += ' • Долг';
       }
-      return { hasSub: true, status, label, remaining, total: Number(sub.total), isUnlimited, daysLeft, hasDebt, sub };
+      return { hasSub: true, status, label, remaining, total: Number(sub.total), isUnlimited, daysLeft, hasDebt, isFrozen, sub };
     }
 
     function getVisitStats(client) {
@@ -397,6 +366,19 @@
       return 0;
     }
 
+    function getRemindersForClient(client) {
+      const sub = getSubInfo(client);
+      const vis = getVisitStats(client);
+      const pendingMove = (client.bookings || []).find(b => b.status === 'pending_reschedule');
+      const reasons = [];
+      if (pendingMove) reasons.push(`Запрос переноса на ${pendingMove.requestedTime}`);
+      if (sub.hasDebt) reasons.push('Есть долг / частичная оплата');
+      if (sub.hasSub && !sub.isUnlimited && sub.remaining <= 2 && sub.remaining > 0) reasons.push(`Осталось ${sub.remaining} трен.`);
+      if (sub.status === 'danger') reasons.push('Абонемент истёк/закончился');
+      if (vis.daysSinceLast !== null && vis.daysSinceLast > 7) reasons.push(`Не был ${vis.daysSinceLast} дн.`);
+      return reasons;
+    }
+
     // ==================== ОСНОВНОЙ КОМПОНЕНТ ====================
     function App() {
       const [state, setState] = useState(loadInitialState);
@@ -404,6 +386,8 @@
       const [tab, setTab] = useState('clients');
       const [clientFilter, setClientFilter] = useState('all');
       const [searchQuery, setSearchQuery] = useState('');
+      const [jsonTextBox, setJsonTextBox] = useState('');
+      const [showJsonBox, setShowJsonBox] = useState(false);
 
       // Кабинет клиента
       const [clientPortal, setClientPortal] = useState(() => {
@@ -413,28 +397,39 @@
         } catch (e) {}
         return null;
       });
-      const [portalTab, setPortalTab] = useState('workout');
+      const [portalTab, setPortalTab] = useState('booking');
       const [portalDayId, setPortalDayId] = useState(null);
       const [loginModalOpen, setLoginModalOpen] = useState(false);
       const [loginCodeInput, setLoginCodeInput] = useState('');
       const [loginBusy, setLoginBusy] = useState(false);
 
+      // Запись и слоты
+      const [slotForm, setSlotForm] = useState({ date: addDaysISO(todayISO(), 1), time: '14:00' });
+      const [bookingForm, setBookingForm] = useState({
+        clientId: '',
+        date: addDaysISO(todayISO(), 1),
+        time: '14:00',
+        title: 'Персональная тренировка'
+      });
+
       // Формы и модалки
       const [clientModal, setClientModal] = useState({ open: false, editId: null });
       const [clientForm, setClientForm] = useState({
         name: '', phone: '', goal: 'Набор массы', age: '', height: '',
-        startDate: todayISO(), startWeight: '', currentWeight: '', targetWeight: '', notes: ''
+        startDate: todayISO(), startWeight: '', currentWeight: '', targetWeight: '',
+        waterLiters: 2.5, supplementsText: '', slotsText: '', notes: ''
       });
 
       const [detailClientId, setDetailClientId] = useState(null);
       const [detailTab, setDetailTab] = useState('overview');
       const [selectedExerciseHistory, setSelectedExerciseHistory] = useState('');
+      const [photoForm, setPhotoForm] = useState({ date: todayISO(), note: '', photoUrl: '' });
 
       const [subModalClientId, setSubModalClientId] = useState(null);
       const [subForm, setSubForm] = useState({
         title: '12 занятий', total: 12, duration: 30,
         startDate: todayISO(), endDate: addDaysISO(todayISO(), 30),
-        price: 45000, currency: '₸', paymentStatus: 'paid', paidAmount: 0
+        price: 45000, currency: '₸', paymentStatus: 'paid', paidAmount: 0, isSingle: false
       });
 
       const [visitModalClientId, setVisitModalClientId] = useState(null);
@@ -442,12 +437,13 @@
 
       const [measModalClientId, setMeasModalClientId] = useState(null);
       const [measForm, setMeasForm] = useState({
-        date: todayISO(), weight: '', waist: '', chest: '', hips: '',
-        bicepsL: '', bicepsR: '', thighL: '', thighR: '', calf: '', note: ''
+        date: todayISO(), weight: '', bodyFatPct: '', visceralFat: '', muscleMass: '',
+        waist: '', chest: '', hips: '', bicepsL: '', bicepsR: '', thighL: '', thighR: '', calf: '', note: ''
       });
 
       const [dayModalOpen, setDayModalOpen] = useState(false);
       const [newDayName, setNewDayName] = useState('');
+      const [splitMode, setSplitMode] = useState('custom');
 
       const [exModal, setExModal] = useState({ open: false, editId: null });
       const [exForm, setExForm] = useState({ name: '', sets: 4, reps: '10', weight: 20, note: '' });
@@ -474,12 +470,24 @@
       const notify = (msg) => {
         setToast(msg);
         clearTimeout(toastTimerRef.current);
-        toastTimerRef.current = setTimeout(() => setToast(''), 3000);
+        toastTimerRef.current = setTimeout(() => setToast(''), 3200);
+      };
+
+      const persistSnapshot = (nextState) => {
+        const payload = JSON.stringify({
+          clients: nextState.clients,
+          selectedClientId: nextState.selectedClientId,
+          selectedDayId: nextState.selectedDayId,
+          openSlots: nextState.openSlots || [],
+          savedAt: new Date().toISOString()
+        });
+        localStorage.setItem(STORAGE_KEY_V3, payload);
+        localStorage.setItem(SAFETY_BACKUP_KEY, payload);
       };
 
       useEffect(() => {
         try {
-          localStorage.setItem(STORAGE_KEY_V3, JSON.stringify(state));
+          persistSnapshot(state);
         } catch (e) {
           notify('Ошибка сохранения в память браузера');
         }
@@ -531,6 +539,177 @@
           if (syncCloud && updatedTarget) pushClientCloud(updatedTarget);
           return { ...prev, clients: nextClients };
         });
+      };
+
+      const handleDeleteClient = (client) => {
+        if (!client) return;
+        const ok = window.confirm(`Удалить клиента «${client.name}» (${client.shareCode})? Это действие нельзя отменить.`);
+        if (!ok) return;
+
+        setState(prev => {
+          const remaining = prev.clients.filter(c => c.id !== client.id);
+          const nextSelectedId = prev.selectedClientId === client.id
+            ? (remaining[0]?.id || null)
+            : prev.selectedClientId;
+          const nextClientObj = remaining.find(c => c.id === nextSelectedId) || null;
+          return {
+            ...prev,
+            clients: remaining,
+            selectedClientId: nextSelectedId,
+            selectedDayId: nextClientObj?.workouts?.[0]?.id || null,
+            openSlots: (prev.openSlots || []).map(sl => sl.bookedByClientId === client.id ? { ...sl, bookedByClientId: null } : sl)
+          };
+        });
+
+        deleteClientCloud(client.shareCode);
+        if (detailClientId === client.id) setDetailClientId(null);
+        notify(`Клиент «${client.name}» удалён`);
+      };
+
+      // ==================== СЛОТЫ И ПРЕДВАРИТЕЛЬНЫЕ ЗАПИСИ ====================
+      const addOpenSlot = (e) => {
+        e.preventDefault();
+        if (!slotForm.date || !slotForm.time) return;
+        const exists = (state.openSlots || []).some(s => s.date === slotForm.date && s.time === slotForm.time);
+        if (exists) return notify('Такой слот уже добавлен');
+        setState(prev => ({
+          ...prev,
+          openSlots: [...(prev.openSlots || []), {
+            id: `slot_${Date.now()}`,
+            date: slotForm.date,
+            time: slotForm.time,
+            bookedByClientId: null
+          }].sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+        }));
+        notify(`Слот ${formatShortDate(slotForm.date)} в ${slotForm.time} добавлен`);
+      };
+
+      const createPreliminaryBooking = (e) => {
+        e.preventDefault();
+        const cid = bookingForm.clientId || state.clients[0]?.id;
+        if (!cid || !bookingForm.date || !bookingForm.time) return;
+        const bookingId = `bk_${Date.now()}`;
+        setState(prev => {
+          const nextClients = prev.clients.map(c => {
+            if (c.id !== cid) return c;
+            const nextC = {
+              ...c,
+              bookings: [...(c.bookings || []), {
+                id: bookingId,
+                date: bookingForm.date,
+                time: bookingForm.time,
+                title: bookingForm.title.trim() || 'Тренировка',
+                status: 'scheduled',
+                requestedDate: null,
+                requestedTime: null,
+                clientNotification: null
+              }]
+            };
+            pushClientCloud(nextC);
+            return nextC;
+          });
+          const nextSlots = (prev.openSlots || []).map(sl =>
+            (sl.date === bookingForm.date && sl.time === bookingForm.time) ? { ...sl, bookedByClientId: cid } : sl
+          );
+          return { ...prev, clients: nextClients, openSlots: nextSlots };
+        });
+        notify(`📅 Запись создана на ${formatShortDate(bookingForm.date)} в ${bookingForm.time}`);
+      };
+
+      const approveReschedule = (clientId, bookingId) => {
+        let confirmedMsg = '';
+        setState(prev => {
+          let newDate = '';
+          let newTime = '';
+          let oldDate = '';
+          let oldTime = '';
+          let updatedClientObj = null;
+
+          const nextClients = prev.clients.map(c => {
+            if (c.id !== clientId) return c;
+            const nextBookings = (c.bookings || []).map(b => {
+              if (b.id !== bookingId) return b;
+              oldDate = b.date;
+              oldTime = b.time;
+              newDate = b.requestedDate || b.date;
+              newTime = b.requestedTime || b.time;
+              confirmedMsg = `Вы перезаписаны на ${formatShortDate(newDate)} в ${newTime}`;
+              return {
+                ...b,
+                date: newDate,
+                time: newTime,
+                status: 'confirmed_rescheduled',
+                requestedDate: null,
+                requestedTime: null,
+                clientNotification: `✅ Тренер подтвердил перенос! Вы перезаписаны на ${formatShortDate(newDate)} в ${newTime}.`
+              };
+            });
+            updatedClientObj = { ...c, bookings: nextBookings };
+            return updatedClientObj;
+          });
+
+          if (updatedClientObj) pushClientCloud(updatedClientObj);
+
+          const nextSlots = (prev.openSlots || []).map(sl => {
+            if (sl.date === oldDate && sl.time === oldTime && sl.bookedByClientId === clientId) {
+              return { ...sl, bookedByClientId: null };
+            }
+            if (sl.date === newDate && sl.time === newTime) {
+              return { ...sl, bookedByClientId: clientId };
+            }
+            return sl;
+          });
+
+          return { ...prev, clients: nextClients, openSlots: nextSlots };
+        });
+        notify(`✅ Перенос подтверждён (${confirmedMsg || 'готово'})`);
+      };
+
+      const rejectReschedule = (clientId, bookingId) => {
+        updateClient(clientId, c => ({
+          ...c,
+          bookings: (c.bookings || []).map(b => b.id === bookingId ? {
+            ...b,
+            status: 'scheduled',
+            requestedDate: null,
+            requestedTime: null,
+            clientNotification: `ℹ️ Запрошенное время было занято. Запись остаётся на ${formatShortDate(b.date)} в ${b.time}.`
+          } : b)
+        }), true);
+        notify('Запрос на перенос отклонён');
+      };
+
+      const requestClientReschedule = async (bookingId, targetSlot) => {
+        if (!clientPortal || !targetSlot) return;
+        const c = clientPortal.client;
+        const nextBookings = (c.bookings || []).map(b => b.id === bookingId ? {
+          ...b,
+          status: 'pending_reschedule',
+          requestedDate: targetSlot.date,
+          requestedTime: targetSlot.time
+        } : b);
+        const updatedClient = { ...c, bookings: nextBookings };
+        await pushClientCloud(updatedClient);
+        const nextSession = { ...clientPortal, client: updatedClient };
+        setClientPortal(nextSession);
+        localStorage.setItem(CLIENT_SESSION_KEY, JSON.stringify(nextSession));
+
+        setState(prev => ({
+          ...prev,
+          clients: prev.clients.map(item => item.shareCode === c.shareCode ? updatedClient : item)
+        }));
+        notify(`📩 Запрос на перенос (${formatShortDate(targetSlot.date)} в ${targetSlot.time}) отправлен тренеру`);
+      };
+
+      const clearClientBookingNotice = async (bookingId) => {
+        if (!clientPortal) return;
+        const c = clientPortal.client;
+        const nextBookings = (c.bookings || []).map(b => b.id === bookingId ? { ...b, clientNotification: null } : b);
+        const updatedClient = { ...c, bookings: nextBookings };
+        await pushClientCloud(updatedClient);
+        const nextSession = { ...clientPortal, client: updatedClient };
+        setClientPortal(nextSession);
+        localStorage.setItem(CLIENT_SESSION_KEY, JSON.stringify(nextSession));
       };
 
       // ==================== ДОХОД ЗА ПЕРИОД ====================
@@ -591,10 +770,17 @@
         });
       }, [state.clients, clientFilter, searchQuery]);
 
+      const reminderClients = useMemo(() => {
+        return state.clients
+          .map(c => ({ client: c, reasons: getRemindersForClient(c) }))
+          .filter(x => x.reasons.length > 0);
+      }, [state.clients]);
+
       const openNewClientModal = () => {
         setClientForm({
           name: '', phone: '', goal: 'Набор массы', age: '', height: '',
-          startDate: todayISO(), startWeight: '', currentWeight: '', targetWeight: '', notes: ''
+          startDate: todayISO(), startWeight: '', currentWeight: '', targetWeight: '',
+          waterLiters: 2.5, supplementsText: '', slotsText: '', notes: ''
         });
         setClientModal({ open: true, editId: null });
       };
@@ -610,6 +796,9 @@
           startWeight: c.startWeight ?? '',
           currentWeight: c.currentWeight ?? '',
           targetWeight: c.targetWeight ?? '',
+          waterLiters: c.supplements?.waterLiters ?? 2.5,
+          supplementsText: c.supplements?.items || '',
+          slotsText: (c.slotSchedule || []).join(', '),
           notes: c.notes || ''
         });
         setClientModal({ open: true, editId: c.id });
@@ -619,6 +808,11 @@
         e.preventDefault();
         const name = clientForm.name.trim();
         if (!name) return;
+
+        const slotsArr = String(clientForm.slotsText || '')
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean);
 
         const payload = {
           name,
@@ -630,6 +824,11 @@
           startWeight: parseFloat(clientForm.startWeight) || null,
           currentWeight: parseFloat(clientForm.currentWeight) || null,
           targetWeight: parseFloat(clientForm.targetWeight) || null,
+          supplements: {
+            waterLiters: parseFloat(clientForm.waterLiters) || 2.5,
+            items: clientForm.supplementsText.trim()
+          },
+          slotSchedule: slotsArr,
           notes: clientForm.notes.trim()
         };
 
@@ -652,7 +851,8 @@
           setState(prev => ({
             ...prev,
             clients: [newClient, ...prev.clients],
-            selectedClientId: newClient.id
+            selectedClientId: newClient.id,
+            bookingForm: { ...prev.bookingForm, clientId: newClient.id }
           }));
           pushClientCloud(newClient);
           notify(`Клиент добавлен • Код ${newClient.shareCode}`);
@@ -666,14 +866,22 @@
         copyText(text, () => notify(`📲 Приглашение (${c.shareCode}) скопировано`));
       };
 
-      // ==================== АБОНЕМЕНТЫ, ВИЗИТЫ, ЗАМЕРЫ ====================
-      const openSubForClient = (clientId) => {
+      // ==================== АБОНЕМЕНТЫ, ПРОДЛЕНИЕ, ЗАМОРОЗКА, ВИЗИТЫ, ЗАМЕРЫ ====================
+      const openSubForClient = (clientId, isSingle = false, presetSub = null) => {
         const start = todayISO();
+        const duration = presetSub ? Math.max(1, daysBetween(presetSub.startDate, presetSub.endDate) || 30) : 30;
         setSubModalClientId(clientId);
         setSubForm({
-          title: '12 занятий', total: 12, duration: 30,
-          startDate: start, endDate: addDaysISO(start, 30),
-          price: 45000, currency: '₸', paymentStatus: 'paid', paidAmount: 0
+          title: isSingle ? 'Разовая тренировка' : (presetSub?.title || '12 занятий'),
+          total: isSingle ? 1 : (presetSub?.total || 12),
+          duration,
+          startDate: start,
+          endDate: addDaysISO(start, isSingle ? 14 : duration),
+          price: presetSub?.price ?? (isSingle ? 5000 : 45000),
+          currency: presetSub?.currency || '₸',
+          paymentStatus: 'paid',
+          paidAmount: 0,
+          isSingle
         });
       };
 
@@ -687,8 +895,8 @@
 
         const newSub = {
           id: `sub_${Date.now()}`,
-          title: subForm.title.trim() || 'Абонемент',
-          total: Math.max(1, Number(subForm.total) || 12),
+          title: subForm.title.trim() || (subForm.isSingle ? 'Разовая тренировка' : 'Абонемент'),
+          total: subForm.isSingle ? 1 : Math.max(1, Number(subForm.total) || 12),
           used: 0,
           startDate: subForm.startDate,
           paidDate: subForm.startDate,
@@ -696,16 +904,45 @@
           price,
           paidAmount,
           currency: subForm.currency,
-          paymentStatus: subForm.paymentStatus
+          paymentStatus: subForm.paymentStatus,
+          frozenDays: 0,
+          isFrozen: false
         };
 
         updateClient(subModalClientId, c => ({
           ...c,
-          subscriptions: [...(c.subscriptions || []), newSub]
+          subscriptions: [...(c.subscriptions || []), newSub],
+          billingHistory: [...(c.billingHistory || []), {
+            id: `bh_${Date.now()}`,
+            date: todayISO(),
+            text: `Оформлен «${newSub.title}» (${newSub.price} ${newSub.currency}) • ${newSub.paymentStatus === 'paid' ? 'оплачено' : newSub.paymentStatus === 'partial' ? `частично ${newSub.paidAmount}` : 'долг'}`
+          }]
         }), true);
 
         setSubModalClientId(null);
-        notify('✅ Абонемент оформлен и учтён в доходе');
+        notify('✅ Запись добавлена и учтена в доходе');
+      };
+
+      const toggleFreezeSub = (clientId, subId, daysToAdd = 7) => {
+        updateClient(clientId, c => ({
+          ...c,
+          subscriptions: (c.subscriptions || []).map(s => {
+            if (s.id !== subId) return s;
+            const nextFrozen = !s.isFrozen;
+            return {
+              ...s,
+              isFrozen: nextFrozen,
+              frozenDays: nextFrozen ? (s.frozenDays || 0) + daysToAdd : (s.frozenDays || 0),
+              endDate: nextFrozen ? addDaysISO(s.endDate, daysToAdd) : s.endDate
+            };
+          }),
+          billingHistory: [...(c.billingHistory || []), {
+            id: `bh_${Date.now()}`,
+            date: todayISO(),
+            text: `Абонемент обновлён (заморозка +${daysToAdd} дн. к сроку)`
+          }]
+        }), true);
+        notify(`❄️ Срок абонемента скорректирован (+${daysToAdd} дн.)`);
       };
 
       const closeDebtForSub = (clientId, subId) => {
@@ -713,7 +950,12 @@
           ...c,
           subscriptions: (c.subscriptions || []).map(s =>
             s.id === subId ? { ...s, paymentStatus: 'paid', paidAmount: s.price, paidDate: todayISO() } : s
-          )
+          ),
+          billingHistory: [...(c.billingHistory || []), {
+            id: `bh_${Date.now()}`,
+            date: todayISO(),
+            text: 'Оплата закрыта полностью'
+          }]
         }), true);
         notify('Оплата закрыта полностью');
       };
@@ -739,7 +981,12 @@
               date: visitForm.date || todayISO(),
               note: visitForm.note.trim(),
               subId: linkedSubId
-            }]
+            }],
+            billingHistory: visitForm.deduct ? [...(c.billingHistory || []), {
+              id: `bh_${Date.now()}`,
+              date: visitForm.date || todayISO(),
+              text: `Списан 1 визит (${visitForm.note.trim() || 'тренировка'})`
+            }] : (c.billingHistory || [])
           };
         }, true);
         setVisitModalClientId(null);
@@ -755,6 +1002,9 @@
           const list = [...(c.measurements || []), {
             date: measForm.date || todayISO(),
             weight: w,
+            bodyFatPct: num(measForm.bodyFatPct),
+            visceralFat: num(measForm.visceralFat),
+            muscleMass: num(measForm.muscleMass),
             waist: num(measForm.waist),
             chest: num(measForm.chest),
             hips: num(measForm.hips),
@@ -772,10 +1022,26 @@
           };
         }, true);
         setMeasModalClientId(null);
-        notify('✅ Замер сохранён');
+        notify('✅ Замер и состав тела сохранены');
       };
 
-      // ==================== ТРЕНИРОВКИ ====================
+      const handleAddPhotoNote = (e) => {
+        e.preventDefault();
+        if (!detailClient || (!photoForm.note.trim() && !photoForm.photoUrl.trim())) return;
+        updateClient(detailClient.id, c => ({
+          ...c,
+          photoLogs: [...(c.photoLogs || []), {
+            id: `ph_${Date.now()}`,
+            date: photoForm.date || todayISO(),
+            note: photoForm.note.trim(),
+            photoUrl: photoForm.photoUrl.trim()
+          }]
+        }), true);
+        setPhotoForm({ date: todayISO(), note: '', photoUrl: '' });
+        notify('📸 Точка визуальной формы сохранена');
+      };
+
+      // ==================== ТРЕНИРОВКИ И СПЛИТЫ ====================
       const activeWorkoutClient = useMemo(
         () => state.clients.find(c => c.id === state.selectedClientId) || state.clients[0] || null,
         [state.clients, state.selectedClientId]
@@ -785,6 +1051,31 @@
         if (!activeWorkoutClient?.workouts?.length) return null;
         return activeWorkoutClient.workouts.find(d => d.id === state.selectedDayId) || activeWorkoutClient.workouts[0];
       }, [activeWorkoutClient, state.selectedDayId]);
+
+      const applySplitPreset = (mode) => {
+        if (!activeWorkoutClient) return;
+        setSplitMode(mode);
+        const days = mode === '6day'
+          ? [
+              { id: `d6_1_${Date.now()}`, name: 'Пн — Грудь', exercises: [] },
+              { id: `d6_2_${Date.now()}`, name: 'Вт — Спина', exercises: [] },
+              { id: `d6_3_${Date.now()}`, name: 'Ср — Ноги', exercises: [] },
+              { id: `d6_4_${Date.now()}`, name: 'Чт — Плечи', exercises: [] },
+              { id: `d6_5_${Date.now()}`, name: 'Пт — Руки', exercises: [] },
+              { id: `d6_6_${Date.now()}`, name: 'Сб — Акцент / Слабые группы', exercises: [] }
+            ]
+          : [
+              { id: `d3_1_${Date.now()}`, name: 'День 1 — Грудь + Трицепс', exercises: [] },
+              { id: `d3_2_${Date.now()}`, name: 'День 2 — Спина + Бицепс', exercises: [] },
+              { id: `d3_3_${Date.now()}`, name: 'День 3 — Ноги + Плечи', exercises: [] }
+            ];
+        updateClient(activeWorkoutClient.id, c => ({
+          ...c,
+          workouts: [...(c.workouts || []), ...days]
+        }), true);
+        setState(prev => ({ ...prev, selectedDayId: days[0]?.id || prev.selectedDayId }));
+        notify(mode === '6day' ? 'Добавлен недельный сплит 6 дней' : 'Добавлен недельный сплит 3 дня');
+      };
 
       const handleCreateDay = () => {
         if (!activeWorkoutClient || !newDayName.trim()) return;
@@ -911,40 +1202,71 @@
       };
 
       // ==================== БЭКАП И ВОССТАНОВЛЕНИЕ ====================
+      const buildBackupJson = () => JSON.stringify({
+        app: 'CoachPro',
+        version: '3.0',
+        exportedAt: new Date().toISOString(),
+        clients: state.clients,
+        openSlots: state.openSlots || [],
+        selectedClientId: state.selectedClientId,
+        selectedDayId: state.selectedDayId
+      }, null, 2);
+
       const exportBackup = () => {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `coachpro-backup-${todayISO()}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        notify('Бэкап .json сохранён');
+        try {
+          persistSnapshot(state);
+          const jsonStr = buildBackupJson();
+          const blob = new Blob([jsonStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `coachpro-backup-${todayISO()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setJsonTextBox(jsonStr);
+          setShowJsonBox(true);
+          notify('✅ Бэкап сохранён в файл и готов в JSON-блоке');
+        } catch (e) {
+          notify('Ошибка экспорта файла');
+        }
+      };
+
+      const copyBackupToClipboard = () => {
+        persistSnapshot(state);
+        const jsonStr = buildBackupJson();
+        setJsonTextBox(jsonStr);
+        setShowJsonBox(true);
+        copyText(jsonStr, () => notify('📋 JSON-бэкап скопирован — вставьте в Telegram/Заметки/Диск'));
+      };
+
+      const applyRestoredRawJson = (rawStr, sourceLabel = 'бэкапа') => {
+        try {
+          const restored = parseStatePayload(rawStr);
+          if (!restored) return notify('Неверный формат JSON-бэкапа');
+          setState(restored);
+          persistSnapshot(restored);
+          restored.clients.forEach(c => pushClientCloud(c));
+          notify(`✅ Восстановлено из ${sourceLabel} (клиентов: ${restored.clients.length})`);
+        } catch (err) {
+          notify('Ошибка разбора JSON');
+        }
       };
 
       const importBackup = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = (ev) => {
-          try {
-            const parsed = JSON.parse(ev.target.result);
-            if (!Array.isArray(parsed.clients)) return notify('Неверный файл бэкапа');
-            const codes = new Set();
-            const normalized = parsed.clients.map(c => normalizeClient(c, codes));
-            setState({
-              clients: normalized,
-              selectedClientId: normalized[0]?.id || null,
-              selectedDayId: normalized[0]?.workouts?.[0]?.id || null
-            });
-            normalized.forEach(c => pushClientCloud(c));
-            notify(`Восстановлено клиентов: ${normalized.length}`);
-          } catch (err) {
-            notify('Ошибка чтения файла');
-          }
-        };
+        reader.onload = (ev) => applyRestoredRawJson(ev.target.result, 'файла');
         reader.readAsText(file);
         e.target.value = '';
+      };
+
+      const restoreFromSafetySnapshot = () => {
+        const raw = localStorage.getItem(SAFETY_BACKUP_KEY) || localStorage.getItem(STORAGE_KEY_V3);
+        if (!raw) return notify('Локальный снапшот не найден');
+        applyRestoredRawJson(raw, 'локального снапшота');
       };
 
       // ==================== ВХОД КЛИЕНТА ====================
@@ -998,13 +1320,29 @@
         const epley = calcEpley1RM(w, r);
         const brzycki = calcBrzycki1RM(w, r);
         const avg = +(((epley + brzycki) / 2)).toFixed(1);
-        return { epley, brzycki, avg };
+        const pctRows = [95, 90, 85, 80, 75, 70, 60, 50].map(p => ({
+          pct: p,
+          kg: +(avg * (p / 100)).toFixed(1)
+        }));
+        return { epley, brzycki, avg, pctRows };
       }, [rmForm]);
 
       const detailClient = useMemo(
         () => state.clients.find(c => c.id === detailClientId) || null,
         [state.clients, detailClientId]
       );
+
+      const pendingReschedules = useMemo(() => {
+        const list = [];
+        state.clients.forEach(c => {
+          (c.bookings || []).forEach(b => {
+            if (b.status === 'pending_reschedule') {
+              list.push({ client: c, booking: b });
+            }
+          });
+        });
+        return list;
+      }, [state.clients]);
 
       // ==================== РЕНДЕР КАБИНЕТА КЛИЕНТА ====================
       if (clientPortal) {
@@ -1013,6 +1351,8 @@
         const currentDay = days.find(d => d.id === portalDayId) || days[0] || null;
         const subInfo = getSubInfo(c);
         const measList = [...(c.measurements || [])].sort((a, b) => b.date.localeCompare(a.date));
+        const bookingsList = c.bookings || [];
+        const freeSlotsForClient = (state.openSlots || []).filter(sl => !sl.bookedByClientId || sl.bookedByClientId === c.id);
 
         return (
           <div className="min-h-screen bg-[#0F1115] text-gray-100 flex flex-col">
@@ -1032,7 +1372,7 @@
                         const next = { code: clientPortal.code, client: fresh };
                         setClientPortal(next);
                         localStorage.setItem(CLIENT_SESSION_KEY, JSON.stringify(next));
-                        notify('✅ Данные обновлены');
+                        notify('✅ Данные и записи обновлены');
                       } else {
                         notify('Нет сети или данных в облаке');
                       }
@@ -1065,19 +1405,84 @@
                   <span>Цель: <strong className="text-white">{c.targetWeight || '—'} кг</strong></span>
                   {c.kbju && <span>КБЖУ: <strong className="text-amber-400">{c.kbju.kcal} ккал</strong></span>}
                 </div>
+                {c.supplements && (
+                  <div className="text-[11px] text-gray-300 bg-[#0F1115] rounded-xl px-3 py-2 border border-[#282C37]">
+                    💧 Вода: <strong>{c.supplements.waterLiters || 2.5} л</strong>
+                    {c.supplements.items ? ` • Добавки: ${c.supplements.items}` : ''}
+                  </div>
+                )}
               </div>
 
-              <div className="grid grid-cols-4 gap-1 bg-[#1A1D24] p-1.5 rounded-2xl border border-[#282C37]">
-                {[['workout', 'Программа'], ['sub', 'Абонемент'], ['meas', 'Замеры'], ['timer', 'Таймер']].map(([k, lbl]) => (
+              <div className="grid grid-cols-5 gap-1 bg-[#1A1D24] p-1.5 rounded-2xl border border-[#282C37]">
+                {[['booking', 'Запись'], ['workout', 'План'], ['sub', 'Абон.'], ['meas', 'Замеры'], ['timer', 'Таймер']].map(([k, lbl]) => (
                   <button
                     key={k}
                     onClick={() => setPortalTab(k)}
-                    className={`py-2 rounded-xl text-[11px] font-bold transition ${portalTab === k ? 'bg-amber-500 text-[#0F1115]' : 'text-gray-400'}`}
+                    className={`py-2 rounded-xl text-[10px] font-bold transition ${portalTab === k ? 'bg-amber-500 text-[#0F1115]' : 'text-gray-400'}`}
                   >
                     {lbl}
                   </button>
                 ))}
               </div>
+
+              {portalTab === 'booking' && (
+                <div className="space-y-3">
+                  {bookingsList.length === 0 ? (
+                    <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-5 text-center text-xs text-gray-400">
+                      Предварительных записей пока нет. Тренер назначит время в своём приложении.
+                    </div>
+                  ) : bookingsList.map(b => {
+                    const alternativeSlots = freeSlotsForClient.filter(sl => !(sl.date === b.date && sl.time === b.time));
+                    return (
+                      <div key={b.id} className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-sm font-black text-white">{formatShortDate(b.date)} в {b.time}</div>
+                            <div className="text-xs text-gray-400">{b.title || 'Тренировка'}</div>
+                          </div>
+                          <span className={`text-[10px] font-bold px-2 py-1 rounded-lg ${
+                            b.status === 'pending_reschedule'
+                              ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40'
+                              : b.status === 'confirmed_rescheduled'
+                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                                : 'bg-[#0F1115] text-gray-300 border border-[#282C37]'
+                          }`}>
+                            {b.status === 'pending_reschedule'
+                              ? `Запрос на ${b.requestedTime}`
+                              : b.status === 'confirmed_rescheduled'
+                                ? 'Перезаписано'
+                                : 'Запланировано'}
+                          </span>
+                        </div>
+
+                        {b.clientNotification && (
+                          <div className="bg-emerald-500/15 border border-emerald-500/40 rounded-xl p-3 text-xs text-emerald-300 flex items-start justify-between gap-2">
+                            <span>{b.clientNotification}</span>
+                            <button onClick={() => clearClientBookingNotice(b.id)} className="text-[11px] underline shrink-0">Ок</button>
+                          </div>
+                        )}
+
+                        {b.status !== 'pending_reschedule' && alternativeSlots.length > 0 && (
+                          <div className="space-y-1.5 pt-1 border-t border-[#282C37]">
+                            <div className="text-[11px] text-gray-400">Свободные окошки — отправить запрос переноса:</div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {alternativeSlots.map(sl => (
+                                <button
+                                  key={sl.id}
+                                  onClick={() => requestClientReschedule(b.id, sl)}
+                                  className="px-3 py-1.5 rounded-xl bg-[#0F1115] border border-amber-500/40 text-amber-400 text-xs font-bold"
+                                >
+                                  ↻ {formatShortDate(sl.date)} • {sl.time}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
 
               {portalTab === 'workout' && (
                 <div className="space-y-3">
@@ -1126,6 +1531,9 @@
                       <div className="flex justify-between font-bold">
                         <span className="text-amber-400">{formatShortDate(m.date)}</span>
                         <span>Вес: {m.weight} кг</span>
+                      </div>
+                      <div className="text-gray-400 text-[11px]">
+                        Жир: {m.bodyFatPct ?? '—'}% • Висц.: {m.visceralFat ?? '—'} • Мышцы: {m.muscleMass ?? '—'} кг
                       </div>
                       <div className="text-gray-400 text-[11px]">
                         Талия: {m.waist ?? '—'} • Грудь: {m.chest ?? '—'} • Бицепс П: {m.bicepsR ?? '—'} • Бедро П: {m.thighR ?? '—'}
@@ -1193,19 +1601,24 @@
                   <div className="flex items-center gap-1.5">
                     <span className="font-black text-base text-white">COACH<span className="text-amber-500">PRO</span></span>
                     <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                      3.0 REACT
+                      3.0 PRO
                     </span>
                   </div>
                   <p className="text-[11px] text-gray-400 truncate">
-                    {tab === 'clients' && 'База подопечных и абонементы'}
-                    {tab === 'workouts' && 'Программы тренировок и сплиты'}
-                    {tab === 'tools' && 'Таймер отдыха, КБЖУ и 1ПМ'}
-                    {tab === 'data' && 'Доход за период, аналитика и бэкап'}
+                    {tab === 'clients' && 'База, напоминания, записи и переносы'}
+                    {tab === 'workouts' && 'Сплиты 6/3 дня, программы и визиты'}
+                    {tab === 'tools' && 'Таймер, КБЖУ, 1ПМ и % от максимума'}
+                    {tab === 'data' && 'Доход за период, сводка и бэкап'}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                {pendingReschedules.length > 0 && (
+                  <span className="px-2 py-1 rounded-full bg-amber-500 text-[#0F1115] text-[10px] font-black">
+                    ↻ {pendingReschedules.length}
+                  </span>
+                )}
                 {(timerRun || timerRem < timerDur) && (
                   <button
                     onClick={() => setTab('tools')}
@@ -1233,9 +1646,108 @@
           {/* КОНТЕНТ ВКЛАДОК */}
           <main className="flex-1 max-w-lg w-full mx-auto px-4 pt-4 pb-safe space-y-4">
 
-            {/* 1. КЛИЕНТЫ */}
+            {/* 1. КЛИЕНТЫ + ЗАПРОСЫ ПЕРЕНОСА + НАПОМИНАНИЯ */}
             {tab === 'clients' && (
               <div className="space-y-3.5">
+                {pendingReschedules.length > 0 && (
+                  <div className="bg-amber-500/10 border border-amber-500/50 rounded-2xl p-3.5 space-y-2.5">
+                    <div className="text-xs font-black text-amber-400 uppercase">
+                      🔔 Запросы на перенос времени ({pendingReschedules.length})
+                    </div>
+                    {pendingReschedules.map(({ client, booking }) => (
+                      <div key={booking.id} className="bg-[#0F1115] border border-[#282C37] rounded-xl p-3 space-y-2 text-xs">
+                        <div className="font-bold text-white">
+                          {client.name}: с {formatShortDate(booking.date)} в {booking.time} → на <span className="text-amber-400">{formatShortDate(booking.requestedDate)} в {booking.requestedTime}</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            onClick={() => approveReschedule(client.id, booking.id)}
+                            className="bg-emerald-500 text-[#0F1115] font-extrabold py-2 rounded-xl text-xs"
+                          >
+                            ✓ Подтвердить
+                          </button>
+                          <button
+                            onClick={() => rejectReschedule(client.id, booking.id)}
+                            className="bg-[#1A1D24] border border-red-500/40 text-red-400 font-bold py-2 rounded-xl text-xs"
+                          >
+                            ✕ Отклонить
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
+                  <div className="text-xs font-black text-white">📅 Предварительные записи и свободные слоты</div>
+                  <form onSubmit={addOpenSlot} className="grid grid-cols-3 gap-2">
+                    <input type="date" value={slotForm.date} onChange={e => setSlotForm({ ...slotForm, date: e.target.value })} className="bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs" />
+                    <input type="time" value={slotForm.time} onChange={e => setSlotForm({ ...slotForm, time: e.target.value })} className="bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs" />
+                    <button type="submit" className="bg-[#0F1115] border border-amber-500/50 text-amber-400 font-bold rounded-xl text-xs">
+                      + Слот
+                    </button>
+                  </form>
+
+                  {(state.openSlots || []).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {(state.openSlots || []).map(sl => (
+                        <span key={sl.id} className={`text-[11px] px-2.5 py-1 rounded-lg border ${sl.bookedByClientId ? 'bg-amber-500/15 border-amber-500/40 text-amber-300' : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'}`}>
+                          {formatShortDate(sl.date)} {sl.time} {sl.bookedByClientId ? '(занят)' : '(свободно)'}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {state.clients.length > 0 && (
+                    <form onSubmit={createPreliminaryBooking} className="grid grid-cols-2 gap-2 pt-1 border-t border-[#282C37]">
+                      <select
+                        value={bookingForm.clientId || state.clients[0]?.id || ''}
+                        onChange={e => setBookingForm({ ...bookingForm, clientId: e.target.value })}
+                        className="bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs"
+                      >
+                        {state.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                      <div className="flex gap-1.5">
+                        <input type="date" value={bookingForm.date} onChange={e => setBookingForm({ ...bookingForm, date: e.target.value })} className="w-1/2 bg-[#0F1115] border border-[#282C37] rounded-xl px-2 py-2 text-[11px]" />
+                        <input type="time" value={bookingForm.time} onChange={e => setBookingForm({ ...bookingForm, time: e.target.value })} className="w-1/2 bg-[#0F1115] border border-[#282C37] rounded-xl px-2 py-2 text-[11px]" />
+                      </div>
+                      <input
+                        type="text"
+                        value={bookingForm.title}
+                        onChange={e => setBookingForm({ ...bookingForm, title: e.target.value })}
+                        placeholder="Название записи"
+                        className="bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs"
+                      />
+                      <button type="submit" className="bg-amber-500 text-[#0F1115] font-extrabold rounded-xl text-xs py-2">
+                        Назначить запись
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                {reminderClients.length > 0 && (
+                  <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3.5 space-y-2">
+                    <div className="text-xs font-black text-amber-400">⚡ Напоминания на сегодня ({reminderClients.length})</div>
+                    {reminderClients.map(({ client, reasons }) => (
+                      <div key={client.id} className="bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <div className="font-bold text-white truncate">{client.name}</div>
+                          <div className="text-[11px] text-amber-300/90 truncate">{reasons.join(' • ')}</div>
+                        </div>
+                        <button
+                          onClick={() => {
+                            const msg = `${client.name}, напоминаю: ${reasons.join(', ')}.`;
+                            copyText(msg, () => notify('📋 Текст напоминания скопирован'));
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-[#1A1D24] border border-[#282C37] text-[11px] font-bold text-emerald-400 shrink-0"
+                        >
+                          Текст
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -1270,12 +1782,14 @@
                 </div>
 
                 {filteredClients.length === 0 ? (
-                  <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-8 text-center text-xs text-gray-400">
-                    Клиентов по выбранному фильтру нет.
+                  <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-8 text-center space-y-2">
+                    <div className="text-sm font-bold text-gray-200">Список клиентов пуст</div>
+                    <p className="text-xs text-gray-400">Нажмите «+ Клиент», чтобы добавить подопечного, или восстановите данные во вкладке «Данные».</p>
                   </div>
                 ) : filteredClients.map(c => {
                   const subInfo = getSubInfo(c);
                   const vStats = getVisitStats(c);
+                  const nextBooking = (c.bookings || []).find(b => b.status !== 'cancelled');
                   const badgeStyle = subInfo.status === 'danger'
                     ? 'bg-red-500/15 text-red-400 border-red-500/35'
                     : subInfo.status === 'warning'
@@ -1286,8 +1800,8 @@
 
                   return (
                     <div key={c.id} className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2 cursor-pointer" onClick={() => { setDetailClientId(c.id); setDetailTab('overview'); }}>
-                        <div className="min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1 cursor-pointer" onClick={() => { setDetailClientId(c.id); setDetailTab('overview'); }}>
                           <div className="flex items-center gap-2">
                             <h3 className="text-base font-extrabold text-white truncate">{c.name}</h3>
                             <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#0F1115] border border-[#282C37] text-amber-400">
@@ -1299,11 +1813,27 @@
                             <span>•</span>
                             <span>Вес: <strong className="text-gray-200">{c.currentWeight ?? '—'}</strong> → {c.targetWeight ?? '—'} кг</span>
                           </div>
+                          {nextBooking && (
+                            <div className="text-[11px] text-emerald-400 mt-1">
+                              Запись: {formatShortDate(nextBooking.date)} в {nextBooking.time}
+                              {nextBooking.status === 'pending_reschedule' ? ` (просит ${nextBooking.requestedTime})` : ''}
+                            </div>
+                          )}
                         </div>
 
-                        <div className={`px-2.5 py-1.5 rounded-xl border text-center shrink-0 ${badgeStyle}`}>
-                          <div className="text-xs font-black leading-none">{subInfo.isUnlimited ? '∞' : subInfo.remaining}</div>
-                          <div className="text-[10px] mt-0.5">{subInfo.hasSub ? (subInfo.isUnlimited ? 'безлим' : 'ост.') : 'нет'}</div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <div className={`px-2.5 py-1.5 rounded-xl border text-center ${badgeStyle}`}>
+                            <div className="text-xs font-black leading-none">{subInfo.isUnlimited ? '∞' : subInfo.remaining}</div>
+                            <div className="text-[10px] mt-0.5">{subInfo.hasSub ? (subInfo.isUnlimited ? 'безлим' : 'ост.') : 'нет'}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteClient(c)}
+                            title="Удалить клиента"
+                            className="w-8 h-8 rounded-xl bg-[#0F1115] border border-red-500/30 hover:border-red-500 text-red-400 text-xs font-bold flex items-center justify-center"
+                          >
+                            🗑
+                          </button>
                         </div>
                       </div>
 
@@ -1316,28 +1846,34 @@
                         <span>За 30 дн.: <strong className="text-white">{vStats.visitsLast30}</strong></span>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-1.5">
+                      <div className="grid grid-cols-5 gap-1">
                         <button
                           onClick={() => { setVisitModalClientId(c.id); setVisitForm({ date: todayISO(), note: '', deduct: true }); }}
-                          className="bg-amber-500 hover:bg-amber-400 active:scale-95 py-2.5 rounded-xl text-xs font-extrabold text-[#0F1115]"
+                          className="bg-amber-500 hover:bg-amber-400 active:scale-95 py-2.5 rounded-xl text-[11px] font-extrabold text-[#0F1115]"
                         >
                           + Визит
                         </button>
                         <button
-                          onClick={() => openSubForClient(c.id)}
-                          className="bg-[#0F1115] border border-[#282C37] py-2.5 rounded-xl text-xs font-bold text-amber-400"
+                          onClick={() => openSubForClient(c.id, true)}
+                          className="bg-[#0F1115] border border-[#282C37] py-2.5 rounded-xl text-[11px] font-bold text-gray-200"
                         >
-                          Абонемент
+                          Разовая
+                        </button>
+                        <button
+                          onClick={() => openSubForClient(c.id, false)}
+                          className="bg-[#0F1115] border border-[#282C37] py-2.5 rounded-xl text-[11px] font-bold text-amber-400"
+                        >
+                          Абон.
                         </button>
                         <button
                           onClick={() => shareClientInvite(c)}
-                          className="bg-[#0F1115] border border-[#282C37] py-2.5 rounded-xl text-xs font-bold text-emerald-400"
+                          className="bg-[#0F1115] border border-[#282C37] py-2.5 rounded-xl text-[11px] font-bold text-emerald-400"
                         >
                           Код 📲
                         </button>
                         <button
                           onClick={() => { setDetailClientId(c.id); setDetailTab('overview'); }}
-                          className="bg-[#0F1115] border border-[#282C37] py-2.5 rounded-xl text-xs font-bold text-gray-200"
+                          className="bg-[#0F1115] border border-[#282C37] py-2.5 rounded-xl text-[11px] font-bold text-gray-200"
                         >
                           Карта →
                         </button>
@@ -1348,108 +1884,130 @@
               </div>
             )}
 
-            {/* 2. ТРЕНИРОВКИ */}
+            {/* 2. ТРЕНИРОВКИ И СПЛИТЫ */}
             {tab === 'workouts' && (
               <div className="space-y-4">
-                <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase text-gray-400">Подопечный</span>
-                    <span className="text-xs font-semibold text-amber-400">{activeWorkoutClient?.goal || ''}</span>
-                  </div>
-                  <select
-                    value={activeWorkoutClient?.id || ''}
-                    onChange={e => setState(prev => ({ ...prev, selectedClientId: e.target.value, selectedDayId: null }))}
-                    className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-3 text-sm font-bold text-white outline-none"
-                  >
-                    {state.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  </select>
-
-                  <button
-                    onClick={() => setDayModalOpen(true)}
-                    className="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-xs"
-                  >
-                    + Новый тренировочный день
-                  </button>
-                </div>
-
-                {activeWorkoutClient && (activeWorkoutClient.workouts || []).length > 0 && (
-                  <div className="flex gap-2 overflow-x-auto no-scrollbar">
-                    {activeWorkoutClient.workouts.map(d => (
-                      <button
-                        key={d.id}
-                        onClick={() => setState(prev => ({ ...prev, selectedDayId: d.id }))}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap ${activeWorkoutDay?.id === d.id ? 'bg-amber-500 text-[#0F1115]' : 'bg-[#1A1D24] border border-[#282C37] text-gray-300'}`}
-                      >
-                        {d.name}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {activeWorkoutDay ? (
-                  <div className="space-y-3">
-                    <button
-                      onClick={() => {
-                        setExForm({ name: '', sets: 4, reps: '10', weight: 20, note: '' });
-                        setExModal({ open: true, editId: null });
-                      }}
-                      className="w-full bg-[#1A1D24] border border-amber-500/50 text-amber-400 font-extrabold py-3 rounded-xl text-xs"
-                    >
-                      + Добавить упражнение
-                    </button>
-
-                    {(activeWorkoutDay.exercises || []).map(ex => {
-                      const setsCount = Number(ex.sets || 3);
-                      const doneArr = Array.isArray(ex.completedSets) ? ex.completedSets : new Array(setsCount).fill(false);
-                      return (
-                        <div key={ex.id} className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <h4 className="text-sm font-extrabold text-white">{ex.name}</h4>
-                              <div className="text-xs text-gray-300 mt-0.5">
-                                {setsCount} × {ex.reps} • <strong className="text-amber-400">{ex.weight} кг</strong>
-                                {ex.bestWeight > 0 && <span className="text-gray-400 ml-2">Рекорд: {ex.bestWeight} кг</span>}
-                              </div>
-                            </div>
-                            <button
-                              onClick={() => {
-                                setExForm({ name: ex.name, sets: ex.sets, reps: ex.reps, weight: ex.weight, note: ex.note || '' });
-                                setExModal({ open: true, editId: ex.id });
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-[#0F1115] text-xs text-gray-300"
-                            >
-                              ✎
-                            </button>
-                          </div>
-                          {ex.note && <div className="text-xs text-gray-400 bg-[#0F1115] px-3 py-1.5 rounded-xl">💬 {ex.note}</div>}
-                          <div className="grid grid-cols-4 gap-1.5">
-                            {Array.from({ length: setsCount }).map((_, idx) => (
-                              <button
-                                key={idx}
-                                onClick={() => toggleSetDone(ex.id, idx)}
-                                className={`h-9 rounded-xl text-xs font-extrabold border ${doneArr[idx] ? 'bg-emerald-500 text-[#0F1115] border-emerald-400' : 'bg-[#0F1115] text-gray-300 border-[#282C37]'}`}
-                              >
-                                {doneArr[idx] ? `✓ ${idx + 1}` : idx + 1}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-
-                    {(activeWorkoutDay.exercises || []).length > 0 && (
-                      <button
-                        onClick={finishWorkoutSession}
-                        className="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-black py-4 rounded-2xl text-sm shadow-lg shadow-amber-500/20"
-                      >
-                        ✅ Завершить и сохранить тренировку
-                      </button>
-                    )}
+                {state.clients.length === 0 ? (
+                  <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-6 text-center text-xs text-gray-400">
+                    Сначала добавьте клиента во вкладке «Клиенты».
                   </div>
                 ) : (
-                  <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-6 text-center text-xs text-gray-400">
-                    Создайте тренировочный день, чтобы добавить упражнения.
-                  </div>
+                  <>
+                    <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3.5 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase text-gray-400">Подопечный</span>
+                        <span className="text-xs font-semibold text-amber-400">{activeWorkoutClient?.goal || ''}</span>
+                      </div>
+                      <select
+                        value={activeWorkoutClient?.id || ''}
+                        onChange={e => setState(prev => ({ ...prev, selectedClientId: e.target.value, selectedDayId: null }))}
+                        className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-3 text-sm font-bold text-white outline-none"
+                      >
+                        {state.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          onClick={() => applySplitPreset('6day')}
+                          className={`py-2.5 rounded-xl text-xs font-bold border ${splitMode === '6day' ? 'bg-amber-500 text-[#0F1115] border-amber-500' : 'bg-[#0F1115] border-[#282C37] text-gray-300'}`}
+                        >
+                          + Сплит 6 дн.
+                        </button>
+                        <button
+                          onClick={() => applySplitPreset('3day')}
+                          className={`py-2.5 rounded-xl text-xs font-bold border ${splitMode === '3day' ? 'bg-amber-500 text-[#0F1115] border-amber-500' : 'bg-[#0F1115] border-[#282C37] text-gray-300'}`}
+                        >
+                          + Сплит 3 дн.
+                        </button>
+                        <button
+                          onClick={() => setDayModalOpen(true)}
+                          className="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-xs"
+                        >
+                          + Свой день
+                        </button>
+                      </div>
+                    </div>
+
+                    {activeWorkoutClient && (activeWorkoutClient.workouts || []).length > 0 && (
+                      <div className="flex gap-2 overflow-x-auto no-scrollbar">
+                        {activeWorkoutClient.workouts.map(d => (
+                          <button
+                            key={d.id}
+                            onClick={() => setState(prev => ({ ...prev, selectedDayId: d.id }))}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap ${activeWorkoutDay?.id === d.id ? 'bg-amber-500 text-[#0F1115]' : 'bg-[#1A1D24] border border-[#282C37] text-gray-300'}`}
+                          >
+                            {d.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {activeWorkoutDay ? (
+                      <div className="space-y-3">
+                        <button
+                          onClick={() => {
+                            setExForm({ name: '', sets: 4, reps: '10', weight: 20, note: '' });
+                            setExModal({ open: true, editId: null });
+                          }}
+                          className="w-full bg-[#1A1D24] border border-amber-500/50 text-amber-400 font-extrabold py-3 rounded-xl text-xs"
+                        >
+                          + Добавить упражнение
+                        </button>
+
+                        {(activeWorkoutDay.exercises || []).map(ex => {
+                          const setsCount = Number(ex.sets || 3);
+                          const doneArr = Array.isArray(ex.completedSets) ? ex.completedSets : new Array(setsCount).fill(false);
+                          return (
+                            <div key={ex.id} className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <h4 className="text-sm font-extrabold text-white">{ex.name}</h4>
+                                  <div className="text-xs text-gray-300 mt-0.5">
+                                    {setsCount} × {ex.reps} • <strong className="text-amber-400">{ex.weight} кг</strong>
+                                    {ex.bestWeight > 0 && <span className="text-gray-400 ml-2">Рекорд: {ex.bestWeight} кг</span>}
+                                  </div>
+                                </div>
+                                <button
+                                  onClick={() => {
+                                    setExForm({ name: ex.name, sets: ex.sets, reps: ex.reps, weight: ex.weight, note: ex.note || '' });
+                                    setExModal({ open: true, editId: ex.id });
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-[#0F1115] text-xs text-gray-300"
+                                >
+                                  ✎
+                                </button>
+                              </div>
+                              {ex.note && <div className="text-xs text-gray-400 bg-[#0F1115] px-3 py-1.5 rounded-xl">💬 {ex.note}</div>}
+                              <div className="grid grid-cols-4 gap-1.5">
+                                {Array.from({ length: setsCount }).map((_, idx) => (
+                                  <button
+                                    key={idx}
+                                    onClick={() => toggleSetDone(ex.id, idx)}
+                                    className={`h-9 rounded-xl text-xs font-extrabold border ${doneArr[idx] ? 'bg-emerald-500 text-[#0F1115] border-emerald-400' : 'bg-[#0F1115] text-gray-300 border-[#282C37]'}`}
+                                  >
+                                    {doneArr[idx] ? `✓ ${idx + 1}` : idx + 1}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {(activeWorkoutDay.exercises || []).length > 0 && (
+                          <button
+                            onClick={finishWorkoutSession}
+                            className="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-black py-4 rounded-2xl text-sm shadow-lg shadow-amber-500/20"
+                          >
+                            ✅ Завершить и сохранить тренировку
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-6 text-center text-xs text-gray-400">
+                        Выберите сплит 6/3 дня или создайте тренировочный день.
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             )}
@@ -1458,7 +2016,7 @@
             {tab === 'tools' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-3 gap-1.5 bg-[#1A1D24] p-1.5 rounded-2xl border border-[#282C37]">
-                  {[['timer', '⏱ Таймер'], ['kbju', '🥗 КБЖУ'], ['1rm', '🏋️ 1ПМ']].map(([k, lbl]) => (
+                  {[['timer', '⏱ Таймер'], ['kbju', '🥗 КБЖУ'], ['1rm', '🏋️ 1ПМ / %']].map(([k, lbl]) => (
                     <button
                       key={k}
                       onClick={() => setToolSubtab(k)}
@@ -1532,26 +2090,28 @@
                         <div className="bg-[#1A1D24] p-2 rounded-xl">Ж: <strong>{kbjuResult.fat} г</strong></div>
                         <div className="bg-[#1A1D24] p-2 rounded-xl">У: <strong>{kbjuResult.carbs} г</strong></div>
                       </div>
-                      <div className="flex gap-2 pt-1">
-                        <select
-                          value={kbjuClientId || state.clients[0]?.id || ''}
-                          onChange={e => setKbjuClientId(e.target.value)}
-                          className="flex-1 bg-[#1A1D24] border border-[#282C37] rounded-xl px-3 py-2 text-xs"
-                        >
-                          {state.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                        </select>
-                        <button
-                          onClick={() => {
-                            const targetId = kbjuClientId || state.clients[0]?.id;
-                            if (!targetId) return;
-                            updateClient(targetId, { kbju: kbjuResult }, true);
-                            notify('КБЖУ сохранено в карту');
-                          }}
-                          className="bg-amber-500 text-[#0F1115] font-bold px-3.5 py-2 rounded-xl text-xs"
-                        >
-                          В карту
-                        </button>
-                      </div>
+                      {state.clients.length > 0 && (
+                        <div className="flex gap-2 pt-1">
+                          <select
+                            value={kbjuClientId || state.clients[0]?.id || ''}
+                            onChange={e => setKbjuClientId(e.target.value)}
+                            className="flex-1 bg-[#1A1D24] border border-[#282C37] rounded-xl px-3 py-2 text-xs"
+                          >
+                            {state.clients.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                          </select>
+                          <button
+                            onClick={() => {
+                              const targetId = kbjuClientId || state.clients[0]?.id;
+                              if (!targetId) return;
+                              updateClient(targetId, { kbju: kbjuResult }, true);
+                              notify('КБЖУ сохранено в карту');
+                            }}
+                            className="bg-amber-500 text-[#0F1115] font-bold px-3.5 py-2 rounded-xl text-xs"
+                          >
+                            В карту
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1582,18 +2142,26 @@
                         <strong>{rmCalc.brzycki} кг</strong>
                       </div>
                     </div>
+                    <div className="grid grid-cols-4 gap-1.5 pt-1 text-xs">
+                      {rmCalc.pctRows.map(r => (
+                        <div key={r.pct} className="bg-[#0F1115] border border-[#282C37] rounded-xl p-2 text-center">
+                          <div className="text-[10px] text-gray-400">{r.pct}%</div>
+                          <div className="font-extrabold text-amber-400">{r.kg}</div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* 4. ДАННЫЕ: ДОХОД ЗА ПЕРИОД, СТАТИСТИКА И БЭКАП */}
+            {/* 4. ДАННЫЕ: ДОХОД ЗА ПЕРИОД, СТАТИСТИКА И НАДЁЖНЫЙ БЭКАП */}
             {tab === 'data' && (
               <div className="space-y-4">
                 <div className="bg-gradient-to-br from-[#1f232c] to-[#14171d] border border-amber-500/40 rounded-2xl p-4 space-y-3.5">
                   <div>
                     <h3 className="text-sm font-black text-white">💰 Мой доход за период</h3>
-                    <p className="text-[11px] text-gray-400 mt-0.5">Считается по оплаченным абонементам и закрытым долгам</p>
+                    <p className="text-[11px] text-gray-400 mt-0.5">Считается по оплаченным абонементам, разовым и закрытым долгам</p>
                   </div>
 
                   <div className="grid grid-cols-4 gap-1.5">
@@ -1691,18 +2259,78 @@
                 </div>
 
                 <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-4 space-y-2.5">
-                  <h3 className="text-sm font-bold text-white">Резервная копия и сохранение данных</h3>
-                  <p className="text-xs text-gray-400">Данные сохраняются в памяти телефона автоматически при обновлениях, а кнопкой ниже можно скачать файл .json.</p>
-                  <button
-                    onClick={exportBackup}
-                    className="w-full bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3 rounded-xl text-xs"
-                  >
-                    ⬇ Скачать бэкап (.json)
-                  </button>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-white">Надёжный бэкап и восстановление</h3>
+                    {state.savedAt && (
+                      <span className="text-[10px] text-emerald-400">
+                        Автосэйв: {new Date(state.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-400">
+                    При удалении APK внутреннее хранилище приложения очищается. Перед переустановкой скачайте <strong className="text-gray-200">.json</strong> или скопируйте текст бэкапа в мессенджер/заметки.
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={exportBackup}
+                      className="bg-amber-500 hover:bg-amber-400 active:scale-95 text-[#0F1115] font-extrabold py-3 rounded-xl text-xs"
+                    >
+                      ⬇ Скачать .json
+                    </button>
+                    <button
+                      type="button"
+                      onClick={copyBackupToClipboard}
+                      className="bg-[#0F1115] border border-amber-500/50 text-amber-400 font-bold py-3 rounded-xl text-xs"
+                    >
+                      📋 Копировать JSON
+                    </button>
+                  </div>
+
                   <label className="w-full bg-[#0F1115] border border-[#282C37] font-bold py-3 rounded-xl text-xs flex items-center justify-center cursor-pointer text-gray-200">
-                    ⬆ Восстановить из файла (.json)
+                    ⬆ Загрузить файл (.json)
                     <input type="file" accept=".json,application/json" onChange={importBackup} className="hidden" />
                   </label>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={restoreFromSafetySnapshot}
+                      className="bg-[#0F1115] border border-[#282C37] font-bold py-2.5 rounded-xl text-[11px] text-emerald-400"
+                    >
+                      ↺ Локальный снапшот
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!showJsonBox && !jsonTextBox) setJsonTextBox(buildBackupJson());
+                        setShowJsonBox(v => !v);
+                      }}
+                      className="bg-[#0F1115] border border-[#282C37] font-bold py-2.5 rounded-xl text-[11px] text-gray-300"
+                    >
+                      {showJsonBox ? 'Скрыть JSON-поле' : 'Поле вставки/экспорта JSON'}
+                    </button>
+                  </div>
+
+                  {showJsonBox && (
+                    <div className="space-y-2 pt-1">
+                      <textarea
+                        rows="5"
+                        value={jsonTextBox}
+                        onChange={e => setJsonTextBox(e.target.value)}
+                        placeholder="Вставьте сюда сохранённый JSON-бэкап или скопируйте текущий..."
+                        className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl p-2.5 text-[11px] font-mono text-gray-200 outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => applyRestoredRawJson(jsonTextBox, 'текста JSON')}
+                        className="w-full bg-emerald-500 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-xs"
+                      >
+                        Применить JSON из поля
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1771,6 +2399,20 @@
                       <input type="number" step="0.1" value={clientForm.targetWeight} onChange={e => setClientForm({ ...clientForm, targetWeight: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm outline-none" />
                     </div>
                   </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="text-xs text-gray-400 block mb-1">Вода (л/день)</label>
+                      <input type="number" step="0.1" value={clientForm.waterLiters} onChange={e => setClientForm({ ...clientForm, waterLiters: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm outline-none" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-gray-400 block mb-1">Слоты / дни (через запятую)</label>
+                      <input type="text" value={clientForm.slotsText} onChange={e => setClientForm({ ...clientForm, slotsText: e.target.value })} placeholder="Пн 14:00, Ср 14:00" className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm outline-none" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs text-gray-400 block mb-1">Добавки и режим</label>
+                    <input type="text" value={clientForm.supplementsText} onChange={e => setClientForm({ ...clientForm, supplementsText: e.target.value })} placeholder="Креатин 5г, аминокислоты, сон 8ч" className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-2 text-sm outline-none" />
+                  </div>
                   <div>
                     <label className="text-xs text-gray-400 block mb-1">Заметки</label>
                     <textarea rows="2" value={clientForm.notes} onChange={e => setClientForm({ ...clientForm, notes: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-2 text-sm outline-none" />
@@ -1787,21 +2429,24 @@
           {detailClient && (
             <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
               <div className="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl h-[90vh] flex flex-col">
-                <div className="p-4 border-b border-[#282C37] flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-black text-white">{detailClient.name}</h3>
+                <div className="p-4 border-b border-[#282C37] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-black text-white truncate">{detailClient.name}</h3>
                     <p className="text-xs text-amber-400">{detailClient.goal} • Код: {detailClient.shareCode}</p>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button onClick={() => openEditClientModal(detailClient)} className="px-3 py-1.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-xs font-bold">
                       Изменить
+                    </button>
+                    <button onClick={() => handleDeleteClient(detailClient)} className="px-2.5 py-1.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-400 text-xs font-bold">
+                      Удалить
                     </button>
                     <button onClick={() => setDetailClientId(null)} className="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400">✕</button>
                   </div>
                 </div>
 
                 <div className="px-3 py-2 bg-[#14171D] border-b border-[#282C37] flex gap-1.5 overflow-x-auto no-scrollbar">
-                  {[['overview', 'Обзор'], ['subs', 'Абонементы'], ['visits', 'Визиты'], ['meas', 'Замеры'], ['progress', 'Прогресс']].map(([k, lbl]) => (
+                  {[['overview', 'Обзор'], ['subs', 'Абонементы'], ['visits', 'Визиты'], ['meas', 'Замеры'], ['photos', 'Форма'], ['progress', 'Прогресс']].map(([k, lbl]) => (
                     <button
                       key={k}
                       onClick={() => setDetailTab(k)}
@@ -1819,6 +2464,8 @@
                         <div className="flex justify-between"><span className="text-gray-400">Телефон:</span><strong>{detailClient.phone || '—'}</strong></div>
                         <div className="flex justify-between"><span className="text-gray-400">Вес:</span><strong>{detailClient.currentWeight ?? '—'} кг (цель {detailClient.targetWeight ?? '—'})</strong></div>
                         <div className="flex justify-between"><span className="text-gray-400">КБЖУ:</span><strong>{detailClient.kbju ? `${detailClient.kbju.kcal} ккал` : 'Не задано'}</strong></div>
+                        <div className="flex justify-between"><span className="text-gray-400">Вода / добавки:</span><strong className="text-right">{detailClient.supplements?.waterLiters || 2.5} л • {detailClient.supplements?.items || '—'}</strong></div>
+                        <div className="flex justify-between"><span className="text-gray-400">Слоты клиента:</span><strong>{(detailClient.slotSchedule || []).join(', ') || '—'}</strong></div>
                         <div className="flex justify-between"><span className="text-gray-400">Ссылка клиента:</span><span className="text-amber-400 truncate max-w-[210px]">{getClientPortalUrl(detailClient.shareCode)}</span></div>
                         {detailClient.notes && <div className="pt-2 border-t border-[#282C37] text-gray-300">{detailClient.notes}</div>}
                       </div>
@@ -1843,28 +2490,53 @@
 
                   {detailTab === 'subs' && (
                     <div className="space-y-2.5">
-                      <button onClick={() => openSubForClient(detailClient.id)} className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-xs">
-                        + Оформить абонемент
-                      </button>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button onClick={() => openSubForClient(detailClient.id, false)} className="bg-amber-500 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-xs">
+                          + Абонемент
+                        </button>
+                        <button onClick={() => openSubForClient(detailClient.id, true)} className="bg-[#0F1115] border border-[#282C37] text-gray-200 font-bold py-2.5 rounded-xl text-xs">
+                          + Разовая тренировка
+                        </button>
+                      </div>
                       {[...(detailClient.subscriptions || [])].reverse().map(s => (
                         <div key={s.id} className="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3 text-xs space-y-1.5">
                           <div className="flex justify-between font-bold">
-                            <span>{s.title}</span>
+                            <span>{s.title} {s.isFrozen ? '❄️' : ''}</span>
                             <span className="text-amber-400">{s.price} {s.currency}</span>
                           </div>
                           <div className="text-gray-400">С {formatShortDate(s.startDate)} по {formatShortDate(s.endDate)} • Использовано: {s.used}/{s.total}</div>
-                          <div className="flex items-center justify-between pt-1">
+                          <div className="flex items-center justify-between pt-1 gap-2">
                             <span className={s.paymentStatus === 'paid' ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
                               {s.paymentStatus === 'paid' ? 'Оплачено' : s.paymentStatus === 'partial' ? `Частично (${s.paidAmount})` : 'Долг'}
                             </span>
-                            {s.paymentStatus !== 'paid' && (
-                              <button onClick={() => closeDebtForSub(detailClient.id, s.id)} className="text-emerald-400 underline font-bold">
-                                Закрыть долг
+                            <div className="flex items-center gap-2">
+                              <button onClick={() => openSubForClient(detailClient.id, false, s)} className="text-amber-400 underline font-bold">
+                                Продлить
                               </button>
-                            )}
+                              <button onClick={() => toggleFreezeSub(detailClient.id, s.id, 7)} className="text-sky-400 underline font-bold">
+                                {s.isFrozen ? 'Снять паузу' : 'Заморозить +7д'}
+                              </button>
+                              {s.paymentStatus !== 'paid' && (
+                                <button onClick={() => closeDebtForSub(detailClient.id, s.id)} className="text-emerald-400 underline font-bold">
+                                  Закрыть долг
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       ))}
+
+                      {(detailClient.billingHistory || []).length > 0 && (
+                        <div className="pt-2 space-y-1.5">
+                          <div className="text-[11px] font-bold text-gray-400 uppercase">История оплат и изменений</div>
+                          {[...(detailClient.billingHistory || [])].reverse().map(h => (
+                            <div key={h.id} className="bg-[#14171D] border border-[#282C37] rounded-xl px-3 py-2 text-[11px] flex justify-between gap-2">
+                              <span className="text-gray-300">{h.text}</span>
+                              <span className="text-gray-400 shrink-0">{formatShortDate(h.date)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1891,13 +2563,13 @@
                         onClick={() => {
                           setMeasModalClientId(detailClient.id);
                           setMeasForm({
-                            date: todayISO(), weight: detailClient.currentWeight || '', waist: '', chest: '',
-                            hips: '', bicepsL: '', bicepsR: '', thighL: '', thighR: '', calf: '', note: ''
+                            date: todayISO(), weight: detailClient.currentWeight || '', bodyFatPct: '', visceralFat: '', muscleMass: '',
+                            waist: '', chest: '', hips: '', bicepsL: '', bicepsR: '', thighL: '', thighR: '', calf: '', note: ''
                           });
                         }}
                         className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-xs"
                       >
-                        + Новый замер
+                        + Новый замер и состав тела
                       </button>
                       {[...(detailClient.measurements || [])].reverse().map((m, idx) => (
                         <div key={idx} className="bg-[#0F1115] border border-[#282C37] rounded-xl p-3 text-xs space-y-1">
@@ -1905,9 +2577,36 @@
                             <span className="text-amber-400">{formatShortDate(m.date)}</span>
                             <span>Вес: {m.weight} кг</span>
                           </div>
+                          <div className="text-emerald-400/90 text-[11px]">
+                            Жир: {m.bodyFatPct ?? '—'}% • Висцеральный жир: {m.visceralFat ?? '—'} • Мышцы: {m.muscleMass ?? '—'} кг
+                          </div>
                           <div className="text-gray-400 text-[11px]">
                             Талия: {m.waist ?? '—'} • Грудь: {m.chest ?? '—'} • Бицепс Л/П: {m.bicepsL ?? '—'}/{m.bicepsR ?? '—'} • Бедро Л/П: {m.thighL ?? '—'}/{m.thighR ?? '—'}
                           </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {detailTab === 'photos' && (
+                    <div className="space-y-3 text-xs">
+                      <form onSubmit={handleAddPhotoNote} className="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3 space-y-2">
+                        <div className="grid grid-cols-2 gap-2">
+                          <input type="date" value={photoForm.date} onChange={e => setPhotoForm({ ...photoForm, date: e.target.value })} className="bg-[#1A1D24] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs" />
+                          <input type="text" value={photoForm.photoUrl} onChange={e => setPhotoForm({ ...photoForm, photoUrl: e.target.value })} placeholder="Ссылка на фото (опц.)" className="bg-[#1A1D24] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs" />
+                        </div>
+                        <input type="text" value={photoForm.note} onChange={e => setPhotoForm({ ...photoForm, note: e.target.value })} placeholder="Оценка формы, сепарации, пропорций..." className="w-full bg-[#1A1D24] border border-[#282C37] rounded-xl px-3 py-2 text-xs" />
+                        <button type="submit" className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-xs">
+                          Сохранить точку контроля
+                        </button>
+                      </form>
+                      {[...(detailClient.photoLogs || [])].reverse().map(ph => (
+                        <div key={ph.id} className="bg-[#0F1115] border border-[#282C37] rounded-xl p-3 space-y-1">
+                          <div className="flex justify-between font-bold">
+                            <span className="text-amber-400">{formatShortDate(ph.date)}</span>
+                            {ph.photoUrl && <a href={ph.photoUrl} target="_blank" rel="noreferrer" className="text-emerald-400 underline">Открыть фото</a>}
+                          </div>
+                          <div className="text-gray-300">{ph.note || 'Без комментария'}</div>
                         </div>
                       ))}
                     </div>
@@ -1948,23 +2647,23 @@
             </div>
           )}
 
-          {/* МОДАЛКА АБОНЕМЕНТА */}
+          {/* МОДАЛКА АБОНЕМЕНТА / РАЗОВОЙ / ПРОДЛЕНИЯ */}
           {subModalClientId && (
             <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
               <div className="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
                 <div className="flex justify-between items-center">
-                  <h3 className="text-base font-extrabold">Оформить абонемент</h3>
+                  <h3 className="text-base font-extrabold">{subForm.isSingle ? 'Разовая тренировка' : 'Оформить / продлить абонемент'}</h3>
                   <button onClick={() => setSubModalClientId(null)} className="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400">✕</button>
                 </div>
                 <form onSubmit={handleSaveSub} className="space-y-3">
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="text-xs text-gray-400 block mb-1">Тариф</label>
+                      <label className="text-xs text-gray-400 block mb-1">Название / тариф</label>
                       <input type="text" required value={subForm.title} onChange={e => setSubForm({ ...subForm, title: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
                     </div>
                     <div>
                       <label className="text-xs text-gray-400 block mb-1">Занятий (999 = безлим)</label>
-                      <input type="number" required value={subForm.total} onChange={e => setSubForm({ ...subForm, total: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm font-bold text-amber-400" />
+                      <input type="number" required disabled={subForm.isSingle} value={subForm.isSingle ? 1 : subForm.total} onChange={e => setSubForm({ ...subForm, total: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm font-bold text-amber-400" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -2006,7 +2705,7 @@
                     </div>
                   )}
                   <button type="submit" className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm">
-                    Сохранить абонемент
+                    Сохранить
                   </button>
                 </form>
               </div>
@@ -2042,12 +2741,12 @@
             </div>
           )}
 
-          {/* МОДАЛКА ЗАМЕРА */}
+          {/* МОДАЛКА ЗАМЕРА И СОСТАВА ТЕЛА */}
           {measModalClientId && (
             <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
               <div className="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3 max-h-[92vh] overflow-y-auto">
                 <div className="flex justify-between items-center">
-                  <h3 className="text-base font-extrabold">Новый замер</h3>
+                  <h3 className="text-base font-extrabold">Новый замер и состав тела</h3>
                   <button onClick={() => setMeasModalClientId(null)} className="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400">✕</button>
                 </div>
                 <form onSubmit={handleSaveMeas} className="space-y-3">
@@ -2061,6 +2760,18 @@
                       <input type="number" step="0.1" required value={measForm.weight} onChange={e => setMeasForm({ ...measForm, weight: e.target.value })} className="w-full bg-[#0F1115] border border-amber-500/40 rounded-xl px-3 py-2 text-sm font-bold" />
                     </div>
                     <div>
+                      <label className="text-xs text-gray-400 block mb-1">Жир (%)</label>
+                      <input type="number" step="0.1" value={measForm.bodyFatPct} onChange={e => setMeasForm({ ...measForm, bodyFatPct: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-gray-400 block mb-1">Висцеральный жир</label>
+                      <input type="number" step="0.5" value={measForm.visceralFat} onChange={e => setMeasForm({ ...measForm, visceralFat: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
+                    </div>
+                    <div>
+                      <label className="text-xs text-gray-400 block mb-1">Мышечная масса (кг)</label>
+                      <input type="number" step="0.1" value={measForm.muscleMass} onChange={e => setMeasForm({ ...measForm, muscleMass: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
+                    </div>
+                    <div>
                       <label className="text-xs text-gray-400 block mb-1">Талия (см)</label>
                       <input type="number" step="0.5" value={measForm.waist} onChange={e => setMeasForm({ ...measForm, waist: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
                     </div>
@@ -2069,20 +2780,18 @@
                       <input type="number" step="0.5" value={measForm.chest} onChange={e => setMeasForm({ ...measForm, chest: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
                     </div>
                     <div>
-                      <label className="text-xs text-gray-400 block mb-1">Бицепс Л (см)</label>
-                      <input type="number" step="0.5" value={measForm.bicepsL} onChange={e => setMeasForm({ ...measForm, bicepsL: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
+                      <label className="text-xs text-gray-400 block mb-1">Бицепс Л / П (см)</label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="number" step="0.5" placeholder="Л" value={measForm.bicepsL} onChange={e => setMeasForm({ ...measForm, bicepsL: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2 py-2 text-xs" />
+                        <input type="number" step="0.5" placeholder="П" value={measForm.bicepsR} onChange={e => setMeasForm({ ...measForm, bicepsR: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2 py-2 text-xs" />
+                      </div>
                     </div>
                     <div>
-                      <label className="text-xs text-gray-400 block mb-1">Бицепс П (см)</label>
-                      <input type="number" step="0.5" value={measForm.bicepsR} onChange={e => setMeasForm({ ...measForm, bicepsR: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="text-xs text-gray-400 block mb-1">Бедро Л (см)</label>
-                      <input type="number" step="0.5" value={measForm.thighL} onChange={e => setMeasForm({ ...measForm, thighL: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
-                    </div>
-                    <div>
-                      <label className="text-xs text-gray-400 block mb-1">Бедро П (см)</label>
-                      <input type="number" step="0.5" value={measForm.thighR} onChange={e => setMeasForm({ ...measForm, thighR: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm" />
+                      <label className="text-xs text-gray-400 block mb-1">Бедро Л / П (см)</label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input type="number" step="0.5" placeholder="Л" value={measForm.thighL} onChange={e => setMeasForm({ ...measForm, thighL: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2 py-2 text-xs" />
+                        <input type="number" step="0.5" placeholder="П" value={measForm.thighR} onChange={e => setMeasForm({ ...measForm, thighR: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2 py-2 text-xs" />
+                      </div>
                     </div>
                   </div>
                   <button type="submit" className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm">
