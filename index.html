@@ -443,6 +443,7 @@
 
       const [dayModalOpen, setDayModalOpen] = useState(false);
       const [newDayName, setNewDayName] = useState('');
+      const [renameDayModal, setRenameDayModal] = useState({ open: false, dayId: null, name: '' });
       const [splitMode, setSplitMode] = useState('custom');
 
       const [exModal, setExModal] = useState({ open: false, editId: null });
@@ -1041,7 +1042,7 @@
         notify('📸 Точка визуальной формы сохранена');
       };
 
-      // ==================== ТРЕНИРОВКИ И СПЛИТЫ ====================
+      // ==================== ТРЕНИРОВКИ, СПЛИТЫ, ПЕРЕИМЕНОВАНИЕ И УДАЛЕНИЕ ДНЕЙ ====================
       const activeWorkoutClient = useMemo(
         () => state.clients.find(c => c.id === state.selectedClientId) || state.clients[0] || null,
         [state.clients, state.selectedClientId]
@@ -1052,29 +1053,81 @@
         return activeWorkoutClient.workouts.find(d => d.id === state.selectedDayId) || activeWorkoutClient.workouts[0];
       }, [activeWorkoutClient, state.selectedDayId]);
 
-      const applySplitPreset = (mode) => {
-        if (!activeWorkoutClient) return;
-        setSplitMode(mode);
-        const days = mode === '6day'
+      const buildSplitDays = (mode) => {
+        const ts = Date.now();
+        return mode === '6day'
           ? [
-              { id: `d6_1_${Date.now()}`, name: 'Пн — Грудь', exercises: [] },
-              { id: `d6_2_${Date.now()}`, name: 'Вт — Спина', exercises: [] },
-              { id: `d6_3_${Date.now()}`, name: 'Ср — Ноги', exercises: [] },
-              { id: `d6_4_${Date.now()}`, name: 'Чт — Плечи', exercises: [] },
-              { id: `d6_5_${Date.now()}`, name: 'Пт — Руки', exercises: [] },
-              { id: `d6_6_${Date.now()}`, name: 'Сб — Акцент / Слабые группы', exercises: [] }
+              { id: `d6_1_${ts}`, name: 'Грудь', exercises: [] },
+              { id: `d6_2_${ts}`, name: 'Спина', exercises: [] },
+              { id: `d6_3_${ts}`, name: 'Ноги', exercises: [] },
+              { id: `d6_4_${ts}`, name: 'Плечи', exercises: [] },
+              { id: `d6_5_${ts}`, name: 'Руки', exercises: [] },
+              { id: `d6_6_${ts}`, name: 'Акцент / Слабые группы', exercises: [] }
             ]
           : [
-              { id: `d3_1_${Date.now()}`, name: 'День 1 — Грудь + Трицепс', exercises: [] },
-              { id: `d3_2_${Date.now()}`, name: 'День 2 — Спина + Бицепс', exercises: [] },
-              { id: `d3_3_${Date.now()}`, name: 'День 3 — Ноги + Плечи', exercises: [] }
+              { id: `d3_1_${ts}`, name: 'Грудь + Трицепс', exercises: [] },
+              { id: `d3_2_${ts}`, name: 'Спина + Бицепс', exercises: [] },
+              { id: `d3_3_${ts}`, name: 'Ноги + Плечи', exercises: [] }
             ];
+      };
+
+      const applySplitPreset = (mode, replaceExisting = false) => {
+        if (!activeWorkoutClient) return;
+        setSplitMode(mode);
+        const days = buildSplitDays(mode);
         updateClient(activeWorkoutClient.id, c => ({
           ...c,
-          workouts: [...(c.workouts || []), ...days]
+          workouts: replaceExisting ? days : [...(c.workouts || []), ...days]
         }), true);
         setState(prev => ({ ...prev, selectedDayId: days[0]?.id || prev.selectedDayId }));
-        notify(mode === '6day' ? 'Добавлен недельный сплит 6 дней' : 'Добавлен недельный сплит 3 дня');
+        notify(
+          replaceExisting
+            ? (mode === '6day' ? 'Список заменён на сплит 6 дней' : 'Список заменён на сплит 3 дня')
+            : (mode === '6day' ? 'Добавлен сплит 6 дней' : 'Добавлен сплит 3 дня')
+        );
+      };
+
+      const handleRenameDay = (e) => {
+        e.preventDefault();
+        const trimmed = renameDayModal.name.trim();
+        if (!activeWorkoutClient || !renameDayModal.dayId || !trimmed) return;
+        updateClient(activeWorkoutClient.id, c => ({
+          ...c,
+          workouts: (c.workouts || []).map(d => d.id === renameDayModal.dayId ? { ...d, name: trimmed } : d)
+        }), true);
+        setRenameDayModal({ open: false, dayId: null, name: '' });
+        notify(`Название обновлено: «${trimmed}»`);
+      };
+
+      const handleDeleteDay = (dayId) => {
+        if (!activeWorkoutClient || !dayId) return;
+        const target = (activeWorkoutClient.workouts || []).find(d => d.id === dayId);
+        if (!target) return;
+        const ok = window.confirm(`Удалить день «${target.name}» и его упражнения?`);
+        if (!ok) return;
+
+        const remaining = (activeWorkoutClient.workouts || []).filter(d => d.id !== dayId);
+        updateClient(activeWorkoutClient.id, c => ({
+          ...c,
+          workouts: remaining
+        }), true);
+        setState(prev => ({
+          ...prev,
+          selectedDayId: prev.selectedDayId === dayId ? (remaining[0]?.id || null) : prev.selectedDayId
+        }));
+        notify(`День «${target.name}» удалён`);
+      };
+
+      const handleClearAllDays = () => {
+        if (!activeWorkoutClient || !(activeWorkoutClient.workouts || []).length) return;
+        const ok = window.confirm(`Удалить все тренировочные дни у клиента «${activeWorkoutClient.name}»?`);
+        if (!ok) return;
+        updateClient(activeWorkoutClient.id, c => ({
+          ...c,
+          workouts: []
+        }), true);
+        setState(prev => ({ ...prev, selectedDayId: null }));
+        notify('Все дни клиента удалены');
       };
 
       const handleCreateDay = () => {
@@ -1588,6 +1641,8 @@
           .sort((a, b) => a.date.localeCompare(b.date));
       }, [detailClient, activeHistEx]);
 
+      const clientDays = activeWorkoutClient?.workouts || [];
+
       return (
         <div className="min-h-screen bg-[#0F1115] text-gray-100 flex flex-col">
           {/* ШАПКА */}
@@ -1908,13 +1963,13 @@
 
                       <div className="grid grid-cols-3 gap-2">
                         <button
-                          onClick={() => applySplitPreset('6day')}
+                          onClick={() => applySplitPreset('6day', false)}
                           className={`py-2.5 rounded-xl text-xs font-bold border ${splitMode === '6day' ? 'bg-amber-500 text-[#0F1115] border-amber-500' : 'bg-[#0F1115] border-[#282C37] text-gray-300'}`}
                         >
                           + Сплит 6 дн.
                         </button>
                         <button
-                          onClick={() => applySplitPreset('3day')}
+                          onClick={() => applySplitPreset('3day', false)}
                           className={`py-2.5 rounded-xl text-xs font-bold border ${splitMode === '3day' ? 'bg-amber-500 text-[#0F1115] border-amber-500' : 'bg-[#0F1115] border-[#282C37] text-gray-300'}`}
                         >
                           + Сплит 3 дн.
@@ -1926,19 +1981,98 @@
                           + Свой день
                         </button>
                       </div>
+
+                      {clientDays.length > 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#282C37]">
+                          <div className="flex gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => applySplitPreset('6day', true)}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#0F1115] border border-[#282C37] text-[11px] font-bold text-gray-300"
+                            >
+                              Заменить на 6 дн.
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => applySplitPreset('3day', true)}
+                              className="px-2.5 py-1.5 rounded-lg bg-[#0F1115] border border-[#282C37] text-[11px] font-bold text-gray-300"
+                            >
+                              Заменить на 3 дн.
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={handleClearAllDays}
+                            className="px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-[11px] font-bold text-red-400"
+                          >
+                            Очистить ({clientDays.length})
+                          </button>
+                        </div>
+                      )}
                     </div>
 
-                    {activeWorkoutClient && (activeWorkoutClient.workouts || []).length > 0 && (
-                      <div className="flex gap-2 overflow-x-auto no-scrollbar">
-                        {activeWorkoutClient.workouts.map(d => (
-                          <button
-                            key={d.id}
-                            onClick={() => setState(prev => ({ ...prev, selectedDayId: d.id }))}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap ${activeWorkoutDay?.id === d.id ? 'bg-amber-500 text-[#0F1115]' : 'bg-[#1A1D24] border border-[#282C37] text-gray-300'}`}
-                          >
-                            {d.name}
-                          </button>
-                        ))}
+                    {clientDays.length > 0 && (
+                      <div className="space-y-2">
+                        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                          {clientDays.map(d => {
+                            const isSelected = activeWorkoutDay?.id === d.id;
+                            return (
+                              <div
+                                key={d.id}
+                                className={`flex items-center gap-1 rounded-xl border pr-1.5 whitespace-nowrap shrink-0 ${isSelected ? 'bg-amber-500 text-[#0F1115] border-amber-500' : 'bg-[#1A1D24] border-[#282C37] text-gray-200'}`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => setState(prev => ({ ...prev, selectedDayId: d.id }))}
+                                  className="px-3 py-2 text-xs font-extrabold"
+                                >
+                                  {d.name}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setRenameDayModal({ open: true, dayId: d.id, name: d.name })}
+                                  title="Переименовать день"
+                                  className={`px-1.5 py-1 rounded-lg text-xs font-bold ${isSelected ? 'bg-black/15 text-[#0F1115]' : 'bg-[#0F1115] text-amber-400'}`}
+                                >
+                                  ✎
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteDay(d.id)}
+                                  title="Удалить день"
+                                  className={`px-1.5 py-1 rounded-lg text-xs font-bold ${isSelected ? 'bg-black/15 text-[#0F1115]' : 'bg-[#0F1115] text-red-400'}`}
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {activeWorkoutDay && (
+                          <div className="bg-[#1A1D24] border border-[#282C37] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <span className="text-gray-400">Выбран день: </span>
+                              <strong className="text-white">{activeWorkoutDay.name}</strong>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setRenameDayModal({ open: true, dayId: activeWorkoutDay.id, name: activeWorkoutDay.name })}
+                                className="px-2.5 py-1 rounded-lg bg-[#0F1115] border border-amber-500/40 text-amber-400 font-bold"
+                              >
+                                Переименовать
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteDay(activeWorkoutDay.id)}
+                                className="px-2.5 py-1 rounded-lg bg-[#0F1115] border border-red-500/40 text-red-400 font-bold"
+                              >
+                                Удалить
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -2814,12 +2948,49 @@
                   type="text"
                   value={newDayName}
                   onChange={e => setNewDayName(e.target.value)}
-                  placeholder="Например: День 2 — Спина / Бицепс"
+                  placeholder="Например: Грудь, Руки, Спина или Плечи"
                   className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-3 text-sm outline-none"
                 />
                 <button onClick={handleCreateDay} className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm">
                   Создать
                 </button>
+              </div>
+            </div>
+          )}
+
+          {/* МОДАЛКА ПЕРЕИМЕНОВАНИЯ ДНЯ */}
+          {renameDayModal.open && (
+            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+              <div className="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-base font-extrabold">Переименовать день / сплит</h3>
+                  <button onClick={() => setRenameDayModal({ open: false, dayId: null, name: '' })} className="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400">✕</button>
+                </div>
+                <form onSubmit={handleRenameDay} className="space-y-3">
+                  <input
+                    type="text"
+                    required
+                    value={renameDayModal.name}
+                    onChange={e => setRenameDayModal({ ...renameDayModal, name: e.target.value })}
+                    placeholder="Например: Грудь, Руки, Спина, Плечи"
+                    className="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-3 text-sm outline-none"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    {['Грудь', 'Спина', 'Ноги', 'Плечи', 'Руки'].map(preset => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setRenameDayModal({ ...renameDayModal, name: preset })}
+                        className="px-2.5 py-1 rounded-lg bg-[#0F1115] border border-[#282C37] text-xs font-bold text-amber-400"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="submit" className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm">
+                    Сохранить название
+                  </button>
+                </form>
               </div>
             </div>
           )}
