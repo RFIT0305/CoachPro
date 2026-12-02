@@ -1061,8 +1061,8 @@
   </div>
 
   <!-- ВСПЛЫВАЮЩЕЕ УВЕДОМЛЕНИЕ (TOAST) -->
-  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200">
-    <div id="toast-text" class="bg-[#232732] border border-amber-500/60 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl whitespace-nowrap">
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 max-w-[92vw]">
+    <div id="toast-text" class="bg-[#232732] border border-amber-500/60 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl truncate">
       Сохранено
     </div>
   </div>
@@ -1133,27 +1133,32 @@
 
     async function pushClientCardToCloud(client) {
       if (!client) return false;
-      const shareCode = ensureClientShareCode(client);
+      const shareCode = ensureClientShareCode(client).toUpperCase();
       setCloudIndicator('syncing');
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/client_cards?on_conflict=share_code`, {
           method: 'POST',
           headers: {
             'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
             'Content-Type': 'application/json',
             'Prefer': 'resolution=merge-duplicates,return=minimal'
           },
           body: JSON.stringify({
-            share_code: shareCode.toUpperCase(),
+            share_code: shareCode,
             client_data: client,
             updated_at: new Date().toISOString()
           })
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errText}`);
+        }
         setCloudIndicator('ok');
         return true;
       } catch (err) {
         console.warn('Supabase push error:', err);
+        showToast('❌ ' + (err.message || 'Ошибка сети'));
         setCloudIndicator('error');
         return false;
       }
@@ -1166,6 +1171,7 @@
           method: 'DELETE',
           headers: {
             'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
             'Content-Type': 'application/json'
           }
         });
@@ -1181,6 +1187,7 @@
           method: 'GET',
           headers: {
             'apikey': SUPABASE_KEY,
+            'Authorization': `Bearer ${SUPABASE_KEY}`,
             'Content-Type': 'application/json'
           }
         });
@@ -1342,101 +1349,6 @@
                 ]
               }
             ]
-          },
-          {
-            id: 'c_demo_2',
-            shareCode: 'CP-1002',
-            name: 'Елена Соколова',
-            phone: '+77029994455',
-            goal: 'Сушка / Похудение',
-            age: 32,
-            height: 168,
-            startDate: '2026-09-15',
-            startWeight: 70.5,
-            currentWeight: 64.8,
-            targetWeight: 60.0,
-            notes: 'Дискомфорт в правом колене при глубоких выпадах — заменяем на ягодичный мост.',
-            kbju: { kcal: 1650, protein: 128, fat: 54, carbs: 163 },
-            subscriptions: [
-              {
-                id: 'sub_201',
-                title: '8 занятий',
-                total: 8,
-                used: 7,
-                startDate: addDaysISO(today, -24),
-                endDate: addDaysISO(today, 3),
-                price: 34000,
-                paidAmount: 20000,
-                currency: '₸',
-                paymentStatus: 'partial'
-              }
-            ],
-            visits: [
-              { id: 'v_21', date: addDaysISO(today, -15), note: 'Фулбоди А + дорожка 20 мин', subId: 'sub_201' },
-              { id: 'v_22', date: addDaysISO(today, -11), note: 'Ягодицы + спина', subId: 'sub_201' },
-              { id: 'v_23', date: addDaysISO(today, -9), note: 'Круговая метаболическая', subId: 'sub_201' }
-            ],
-            measurements: [
-              { date: '2026-09-15', weight: 70.5, bodyFat: 28.5, chest: 95.0, shoulders: 101.0, waist: 77.0, navel: 82.0, hips: 104.5, bicepsL: 30.0, bicepsR: 30.0, thighL: 60.5, thighR: 61.0, calves: 37.5, note: 'Старт программы' },
-              { date: '2026-10-15', weight: 67.6, bodyFat: 26.2, chest: 93.0, shoulders: 100.0, waist: 73.5, navel: 78.0, hips: 101.5, bicepsL: 29.0, bicepsR: 29.0, thighL: 58.5, thighR: 59.0, calves: 37.0, note: 'Минус 3.5 см в талии' },
-              { date: today, weight: 64.8, bodyFat: 24.0, chest: 91.0, shoulders: 99.0, waist: 70.5, navel: 74.5, hips: 98.5, bicepsL: 28.5, bicepsR: 28.5, thighL: 56.5, thighR: 57.0, calves: 36.5, note: 'Отличная динамика!' }
-            ],
-            exerciseLogs: [
-              { id: 'el_21', exerciseName: 'Ягодичный мост в Смите', date: '2026-09-18', weight: 40, reps: 15, e1rm: calcEpley1RM(40, 15) },
-              { id: 'el_22', exerciseName: 'Ягодичный мост в Смите', date: '2026-10-20', weight: 60, reps: 12, e1rm: calcEpley1RM(60, 12) },
-              { id: 'el_23', exerciseName: 'Ягодичный мост в Смите', date: addDaysISO(today, -11), weight: 75, reps: 12, e1rm: calcEpley1RM(75, 12) }
-            ],
-            workouts: [
-              {
-                id: 'd_demo_3',
-                name: 'Фулбоди А — Ягодицы / Спина',
-                exercises: [
-                  { id: 'e6', name: 'Ягодичный мост в Смите', sets: 4, reps: '12', weight: 75, bestWeight: 75, note: 'Пауза 2 сек в верхней точке', completedSets: [true, false, false, false] },
-                  { id: 'e7', name: 'Румынская тяга с гантелями', sets: 3, reps: '12-15', weight: 18, bestWeight: 18, note: 'Растяжение задней поверхности бедра', completedSets: [false, false, false] }
-                ]
-              }
-            ]
-          },
-          {
-            id: 'c_demo_3',
-            shareCode: 'CP-1003',
-            name: 'Дмитрий Кравцов',
-            phone: '+77773216789',
-            goal: 'Силовой прогресс',
-            age: 35,
-            height: 179,
-            startDate: '2026-09-10',
-            startWeight: 88.0,
-            currentWeight: 89.2,
-            targetWeight: 90.0,
-            notes: 'Цель — жим лёжа 130 кг на 1 раз. Оплата нового блока при встрече.',
-            kbju: null,
-            subscriptions: [
-              {
-                id: 'sub_301',
-                title: '8 занятий',
-                total: 8,
-                used: 8,
-                startDate: addDaysISO(today, -32),
-                endDate: addDaysISO(today, -2),
-                price: 36000,
-                paidAmount: 36000,
-                currency: '₸',
-                paymentStatus: 'paid'
-              }
-            ],
-            visits: [
-              { id: 'v_31', date: addDaysISO(today, -10), note: 'Тяжёлый жим 115 кг 4×3', subId: 'sub_301' }
-            ],
-            measurements: [
-              { date: '2026-09-10', weight: 88.0, chest: 109, shoulders: 126, waist: 86, hips: 101, bicepsL: 40.5, bicepsR: 41.0 },
-              { date: addDaysISO(today, -10), weight: 89.2, chest: 111, shoulders: 128, waist: 85.5, hips: 101.5, bicepsL: 41.5, bicepsR: 42.0 }
-            ],
-            exerciseLogs: [
-              { id: 'el_31', exerciseName: 'Жим штанги лёжа', date: '2026-09-10', weight: 105, reps: 5, e1rm: calcEpley1RM(105, 5) },
-              { id: 'el_32', exerciseName: 'Жим штанги лёжа', date: addDaysISO(today, -10), weight: 115, reps: 3, e1rm: calcEpley1RM(115, 3) }
-            ],
-            workouts: []
           }
         ]
       };
@@ -1590,7 +1502,7 @@
       toastTimeout = setTimeout(() => {
         el.classList.remove('opacity-100', 'translate-y-0');
         el.classList.add('opacity-0', '-translate-y-2');
-      }, 2500);
+      }, 3500);
     }
 
     function closeModal(id) {
