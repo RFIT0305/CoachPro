@@ -216,18 +216,16 @@
         bytes.push(0);
       };
 
-      // GIF89a header + Logical Screen Descriptor + Global Color Table (256 colors)
       pushStr('GIF89a');
       pushU16(width);
       pushU16(height);
-      bytes.push(0xf7); // GCT flag=1, color res=7, sort=0, size=7 (256 entries)
-      bytes.push(0);    // bg color index
-      bytes.push(0);    // pixel aspect ratio
+      bytes.push(0xf7);
+      bytes.push(0);
+      bytes.push(0);
 
       const palette = buildGifPalette();
       for (let i = 0; i < palette.length; i++) bytes.push(palette[i]);
 
-      // Netscape 2.0 loop extension (infinite loop)
       bytes.push(0x21, 0xff, 0x0b);
       pushStr('NETSCAPE2.0');
       bytes.push(0x03, 0x01);
@@ -235,14 +233,12 @@
       bytes.push(0x00);
 
       for (const frameRgba of frames) {
-        // Graphic Control Extension
         bytes.push(0x21, 0xf9, 0x04);
-        bytes.push(0x04); // dispose: do not dispose
+        bytes.push(0x04);
         pushU16(delayCentiseconds);
-        bytes.push(0x00); // transparent index
+        bytes.push(0x00);
         bytes.push(0x00);
 
-        // Image Descriptor
         bytes.push(0x2c);
         pushU16(0);
         pushU16(0);
@@ -261,7 +257,7 @@
         pushSubBlocks(compressed);
       }
 
-      bytes.push(0x3b); // GIF trailer
+      bytes.push(0x3b);
       return new Blob([new Uint8Array(bytes)], { type: 'image/gif' });
     }
 
@@ -294,6 +290,14 @@
       const base = CLIENT_PORTAL_BASE_URL.trim().replace(/\/+$/, '') + '/';
       const sep = base.includes('?') ? '&' : '?';
       return `${base}${sep}code=${encodeURIComponent(cleanCode)}`;
+    }
+
+    function getWhatsAppUrl(client) {
+      const digits = String(client?.phone || '').replace(/\D+/g, '');
+      if (!digits) return null;
+      const url = getClientPortalUrl(client.shareCode);
+      const text = encodeURIComponent(`Привет, ${client.name}! Твой код в CoachPro: ${client.shareCode}\nСсылка: ${url}`);
+      return `https://wa.me/${digits}?text=${text}`;
     }
 
     function copyText(text, onDone) {
@@ -436,7 +440,6 @@
 
     // ==================== ОБЛАЧНЫЙ СИНХРОН SUPABASE ====================
     function sanitizeClientForCloud(client) {
-      // Исключаем тяжёлые base64 GIF из облачного JSON, чтобы не превышать лимиты payload; локально и в .json-бэкапе GIF сохраняется полностью
       return {
         ...client,
         workouts: (client.workouts || []).map(d => ({
@@ -691,7 +694,6 @@
           localStorage.setItem(STORAGE_KEY_V3, payload);
           localStorage.setItem(SAFETY_BACKUP_KEY, payload);
         } catch (err) {
-          // Если гифки большие для localStorage, сохраняем копию без base64 GIF
           const compact = {
             ...nextState,
             clients: (nextState.clients || []).map(sanitizeClientForCloud),
@@ -2947,12 +2949,35 @@
                         <div className="flex justify-between"><span className="text-gray-400">Ссылка клиента:</span><span className="text-amber-400 truncate max-w-[210px]">{getClientPortalUrl(detailClient.shareCode)}</span></div>
                         {detailClient.notes && <div className="pt-2 border-t border-[#282C37] text-gray-300">{detailClient.notes}</div>}
                       </div>
-                      <button
-                        onClick={() => shareClientInvite(detailClient)}
-                        className="w-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-extrabold py-2.5 rounded-xl"
-                      >
-                        📲 Скопировать ссылку и код клиента
-                      </button>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        {getWhatsAppUrl(detailClient) ? (
+                          <a
+                            href={getWhatsAppUrl(detailClient)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="bg-emerald-500 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-center flex items-center justify-center"
+                          >
+                            💬 WhatsApp
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => notify('Укажите телефон клиента в «Изменить», чтобы открыть WhatsApp')}
+                            className="bg-[#0F1115] border border-emerald-500/40 text-emerald-400 font-bold py-2.5 rounded-xl"
+                          >
+                            💬 WhatsApp
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => shareClientInvite(detailClient)}
+                          className="bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-extrabold py-2.5 rounded-xl"
+                        >
+                          📲 Код и ссылка
+                        </button>
+                      </div>
+
                       <button
                         onClick={() => {
                           setState(prev => ({ ...prev, selectedClientId: detailClient.id }));
