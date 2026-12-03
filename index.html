@@ -7,9 +7,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="CP Coach Pro" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23fbbf24'/%3E%3Cstop offset='100%25' stop-color='%23b45309'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='28' fill='%230f1115'/%3E%3Crect x='6' y='6' width='116' height='116' rx='23' fill='none' stroke='url(%23g)' stroke-width='5'/%3E%3Cpath d='M24 92h80' stroke='%23f59e0b' stroke-width='5' stroke-linecap='round' opacity='0.45'/%3E%3Ctext x='64' y='77' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-size='54' font-weight='900' fill='url(%23g)' letter-spacing='-2'%3ECP%3C/text%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23fbbf24'/%3E%3Cstop offset='100%25' stop-color='%23b45309'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='180' height='180' rx='40' fill='%230f1115'/%3E%3Crect x='8' y='8' width='164' height='164' rx='33' fill='none' stroke='url(%23g)' stroke-width='6'/%3E%3Ctext x='90' y='108' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-size='74' font-weight='900' fill='url(%23g)' letter-spacing='-3'%3ECP%3C/text%3E%3Ctext x='90' y='142' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-size='16' font-weight='800' fill='%23f3f4f6' letter-spacing='2'%3ECOACH PRO%3C/text%3E%3C/svg%3E" />
-  <title>CP • Coach Pro — Приложение персонального тренера</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23090A0D'/%3E%3Crect x='5' y='5' width='118' height='118' rx='24' fill='none' stroke='%23FACC15' stroke-width='6'/%3E%3Cpath d='M74 18L30 72h28l-4 38 44-54H70l4-38z' fill='%23FACC15'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%23090A0D'/%3E%3Crect x='5' y='5' width='118' height='118' rx='24' fill='none' stroke='%23FACC15' stroke-width='6'/%3E%3Cpath d='M74 18L30 72h28l-4 38 44-54H70l4-38z' fill='%23FACC15'/%3E%3C/svg%3E" />
+<title>CP • Coach Pro — Приложение персонального тренера</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
@@ -72,13 +72,10 @@
     const CLIENT_SESSION_KEY = 'coachpro_v3_client_session';
 
     const BrandBadgeIcon = ({ sizeClass = 'w-9 h-9' }) => (
-      <div className={`${sizeClass} rounded-xl bg-[#14171D] border border-amber-500/60 flex flex-col items-center justify-center shrink-0 shadow-inner`}>
-        <span className="font-black text-sm leading-none tracking-tight bg-gradient-to-br from-amber-300 to-amber-500 bg-clip-text text-transparent">
-          CP
-        </span>
-        <span className="text-[7px] font-extrabold uppercase tracking-wider text-gray-400 leading-none mt-0.5">
-          Coach Pro
-        </span>
+      <div className={`${sizeClass} rounded-xl bg-[#090A0D] border-2 border-yellow-400 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(250,204,21,0.22)] relative overflow-hidden`}>
+        <svg viewBox="0 0 48 48" className="w-[72%] h-[72%]" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M28 5L10 27H22L19 43L38 21H26L28 5Z" fill="#FACC15" stroke="#090A0D" strokeWidth="1.5" strokeLinejoin="round" />
+        </svg>
       </div>
     );
 
@@ -720,6 +717,378 @@
       const [incomePreset, setIncomePreset] = useState('month');
       const [incomeFrom, setIncomeFrom] = useState(() => addDaysISO(todayISO(), -29));
       const [incomeTo, setIncomeTo] = useState(() => todayISO());
+
+      // AI-ассистент и голосовой ввод
+      const AI_SETTINGS_KEY = 'coachpro_ai_settings_v1';
+      const AI_HISTORY_KEY = 'coachpro_ai_history_v1';
+
+      const [aiSettings, setAiSettings] = useState(() => {
+        try {
+          const raw = localStorage.getItem(AI_SETTINGS_KEY);
+          if (raw) return { apiKey: '', model: 'gemini-2.5-flash-lite', autoSpeak: false, ...JSON.parse(raw) };
+        } catch (e) {}
+        return { apiKey: '', model: 'gemini-2.5-flash-lite', autoSpeak: false };
+      });
+      const [aiMessages, setAiMessages] = useState(() => {
+        try {
+          const raw = localStorage.getItem(AI_HISTORY_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length) return parsed;
+          }
+        } catch (e) {}
+        return [{
+          id: 'ai_welcome_1',
+          role: 'assistant',
+          text: 'Встроенный AI-ассистент Coach Pro готов. Нажмите микрофон или напишите команду для управления клиентами, абонементами, визитами, слотами и таймером.',
+          actions: [
+            'Добавь клиента Артём цель набор массы вес 82',
+            'Спиши тренировку у Артёма',
+            'Продли абонемент Артёму на 12 занятий за 45000',
+            'Кто должен денег или заканчивается абонемент?',
+            'Поставь таймер 90 секунд'
+          ]
+        }];
+      });
+      const [aiInput, setAiInput] = useState('');
+      const [aiBusy, setAiBusy] = useState(false);
+      const [isListening, setIsListening] = useState(false);
+      const [showAiConfig, setShowAiConfig] = useState(false);
+      const speechRecRef = useRef(null);
+      const aiEndRef = useRef(null);
+
+      useEffect(() => {
+        try { localStorage.setItem(AI_SETTINGS_KEY, JSON.stringify(aiSettings)); } catch (e) {}
+      }, [aiSettings]);
+
+      useEffect(() => {
+        try { localStorage.setItem(AI_HISTORY_KEY, JSON.stringify(aiMessages.slice(-40))); } catch (e) {}
+        if (aiEndRef.current) aiEndRef.current.scrollIntoView({ behavior: 'smooth' });
+      }, [aiMessages, tab]);
+
+      const speakText = (txt) => {
+        if (!aiSettings.autoSpeak || typeof window === 'undefined' || !window.speechSynthesis) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(String(txt || '').slice(0, 260));
+          u.lang = 'ru-RU';
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      };
+
+      const findClientByMention = (text, clientsList = state.clients) => {
+        const q = String(text || '').toLowerCase();
+        if (!q.trim() || !Array.isArray(clientsList)) return null;
+        const codeMatch = q.match(/cp-[a-z0-9]{4,8}/i);
+        if (codeMatch) {
+          const byCode = clientsList.find(c => String(c.shareCode || '').toLowerCase() === codeMatch[0].toLowerCase());
+          if (byCode) return byCode;
+        }
+        for (const c of clientsList) {
+          const full = String(c.name || '').toLowerCase().trim();
+          if (!full) continue;
+          const parts = full.split(/\s+/);
+          if (q.includes(full) || parts.some(p => p.length >= 3 && new RegExp(`(^|[^а-яёa-z0-9])${p.slice(0, Math.max(3, p.length - 1))}`, 'i').test(q))) {
+            return c;
+          }
+        }
+        return null;
+      };
+
+      const executeAssistantAction = (actionObj) => {
+        if (!actionObj || !actionObj.type) return 'Команда не распознана.';
+        const t = actionObj.type;
+        if (t === 'open_tab') {
+          if (['clients', 'workouts', 'tools', 'data', 'ai'].includes(actionObj.tab)) {
+            setTab(actionObj.tab);
+            return `Открыл вкладку «${actionObj.tab}».`;
+          }
+        }
+        if (t === 'set_timer') {
+          const sec = Math.max(5, Math.min(3600, parseInt(actionObj.seconds, 10) || 90));
+          setTimerDur(sec);
+          setTimerRem(sec);
+          setTimerRun(Boolean(actionObj.start !== false));
+          setTab('tools');
+          setToolSubtab('timer');
+          return `Таймер установлен на ${sec} сек. (${formatTime(sec)}).`;
+        }
+        if (t === 'add_client') {
+          const name = String(actionObj.name || '').trim();
+          if (!name) return 'Укажите имя клиента.';
+          const existingCodes = new Set(state.clients.map(x => String(x.shareCode || '').toUpperCase()));
+          const uniqueCode = createUniqueShareCode(existingCodes);
+          const weightNum = parseFloat(actionObj.weight) || null;
+          const goalRaw = String(actionObj.goal || '').toLowerCase();
+          let goal = 'Набор массы';
+          if (goalRaw.includes('суш') || goalRaw.includes('похуд')) goal = 'Сушка / Похудение';
+          else if (goalRaw.includes('сил')) goal = 'Силовой прогресс';
+          else if (goalRaw.includes('офп') || goalRaw.includes('тонус')) goal = 'ОФП и тонус';
+          const newClient = normalizeClient({
+            id: `c_${Date.now()}`,
+            shareCode: uniqueCode,
+            name,
+            phone: String(actionObj.phone || '').trim(),
+            goal,
+            startDate: todayISO(),
+            startWeight: weightNum,
+            currentWeight: weightNum,
+            notes: String(actionObj.notes || '').trim(),
+            measurements: weightNum ? [{ id: `m_${Date.now()}`, date: todayISO(), weight: weightNum, note: 'Стартовый вес (AI)' }] : []
+          }, new Set());
+          setState(prev => ({
+            ...prev,
+            clients: [newClient, ...prev.clients],
+            selectedClientId: newClient.id,
+            bookingForm: { ...prev.bookingForm, clientId: newClient.id }
+          }));
+          pushClientCloud(newClient);
+          notify(`✅ Добавлен клиент ${newClient.name} (${newClient.shareCode})`);
+          return `Добавил клиента «${newClient.name}» (код ${newClient.shareCode}, цель: ${goal}${weightNum ? `, вес: ${weightNum} кг` : ''}).`;
+        }
+        if (t === 'log_visit') {
+          const target = findClientByMention(actionObj.clientName || '', state.clients);
+          if (!target) return `Не нашёл клиента «${actionObj.clientName || ''}».`;
+          const deduct = actionObj.deduct !== false;
+          let resultNote = `Отметил тренировку у «${target.name}» за ${formatShortDate(todayISO())}.`;
+          setState(prev => {
+            const nextClients = prev.clients.map(c => {
+              if (c.id !== target.id) return c;
+              const subs = [...(c.subscriptions || [])];
+              let subIdUsed = null;
+              if (deduct && subs.length > 0) {
+                const lastIdx = subs.length - 1;
+                const last = subs[lastIdx];
+                const isUnlim = Number(last.total) >= 900;
+                const rem = isUnlim ? 999 : Math.max(0, Number(last.total) - Number(last.used || 0));
+                if (isUnlim || rem > 0) {
+                  subs[lastIdx] = { ...last, used: Number(last.used || 0) + 1 };
+                  subIdUsed = last.id;
+                  resultNote = `Списал 1 тренировку у «${c.name}» (осталось ${isUnlim ? 'безлимит' : Math.max(0, rem - 1)}).`;
+                }
+              }
+              const nextC = {
+                ...c,
+                subscriptions: subs,
+                visits: [{ id: `v_${Date.now()}`, date: todayISO(), note: actionObj.note || 'Тренировка (AI)', deducted: Boolean(subIdUsed), subId: subIdUsed }, ...(c.visits || [])]
+              };
+              pushClientCloud(nextC);
+              return nextC;
+            });
+            return { ...prev, clients: nextClients };
+          });
+          notify(resultNote);
+          return resultNote;
+        }
+        if (t === 'add_sub') {
+          const target = findClientByMention(actionObj.clientName || '', state.clients);
+          if (!target) return `Не нашёл клиента «${actionObj.clientName || ''}».`;
+          const total = Math.max(1, parseInt(actionObj.total, 10) || 12);
+          const days = Math.max(1, parseInt(actionObj.days, 10) || 30);
+          const price = Math.max(0, parseFloat(actionObj.price) || 0);
+          const newSub = {
+            id: `sub_${Date.now()}`,
+            title: String(actionObj.title || `${total} занятий`),
+            total,
+            used: 0,
+            startDate: todayISO(),
+            endDate: addDaysISO(todayISO(), days),
+            price,
+            currency: actionObj.currency || '₸',
+            paymentStatus: 'paid',
+            paidAmount: price,
+            paidDate: todayISO(),
+            isFrozen: false
+          };
+          setState(prev => {
+            const nextClients = prev.clients.map(c => {
+              if (c.id !== target.id) return c;
+              const nextC = { ...c, subscriptions: [...(c.subscriptions || []), newSub] };
+              pushClientCloud(nextC);
+              return nextC;
+            });
+            return { ...prev, clients: nextClients };
+          });
+          const msg = `Оформил абонемент «${newSub.title}» (${total} трен., ${price} ${newSub.currency}) для «${target.name}».`;
+          notify(msg);
+          return msg;
+        }
+        if (t === 'add_slot') {
+          const d = actionObj.date || addDaysISO(todayISO(), 1);
+          const tm = actionObj.time || '15:00';
+          setState(prev => ({
+            ...prev,
+            openSlots: [...(prev.openSlots || []), { id: `slot_${Date.now()}`, date: d, time: tm, bookedByClientId: null }]
+              .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+          }));
+          const msg = `Открыл слот на ${formatShortDate(d)} в ${tm}.`;
+          notify(msg);
+          return msg;
+        }
+        if (t === 'summary') {
+          const debts = state.clients.filter(c => getSubInfo(c).hasDebt);
+          const lowOrExp = state.clients.filter(c => ['warning', 'danger'].includes(getSubInfo(c).status));
+          const incomeStr = Object.entries(incomeSummary.totals || {}).map(([cur, val]) => `${val.toLocaleString('ru-RU')} ${cur}`).join(', ') || '0 ₸';
+          return [
+            `📊 Сводка (${state.clients.length} клиентов):`,
+            `• Доход за период: ${incomeStr}`,
+            `• С долгом / частичной оплатой: ${debts.length ? debts.map(c => c.name).join(', ') : 'нет'}`,
+            `• Внимание по абонементу: ${lowOrExp.length ? lowOrExp.map(c => `${c.name} (${getSubInfo(c).label})`).join(', ') : 'нет'}`
+          ].join('\n');
+        }
+        return 'Готово.';
+      };
+
+      const parseLocalCommand = (rawText) => {
+        const text = String(rawText || '').trim();
+        const lower = text.toLowerCase();
+        const timerMatch = lower.match(/(?:таймер|отдых).*?(\d+)\s*(?:сек|с|мин|м)?/i);
+        if (timerMatch && (lower.includes('таймер') || lower.includes('отдых') || lower.includes('секунд'))) {
+          let sec = parseInt(timerMatch[1], 10);
+          if (/мин/.test(lower) && !/сек/.test(lower)) sec *= 60;
+          return { reply: executeAssistantAction({ type: 'set_timer', seconds: sec, start: true }) };
+        }
+        if (lower.includes('долг') || lower.includes('сводк') || lower.includes('доход') || lower.includes('заканчива') || lower.includes('кто должен')) {
+          return { reply: executeAssistantAction({ type: 'summary' }) };
+        }
+        if (lower.includes('открой трениров') || lower.includes('сплит')) return { reply: executeAssistantAction({ type: 'open_tab', tab: 'workouts' }) };
+        if (lower.includes('открой клиент')) return { reply: executeAssistantAction({ type: 'open_tab', tab: 'clients' }) };
+        if (lower.includes('открой инструмент') || lower.includes('кбжу')) return { reply: executeAssistantAction({ type: 'open_tab', tab: 'tools' }) };
+        if (lower.includes('открой данн') || lower.includes('бэкап')) return { reply: executeAssistantAction({ type: 'open_tab', tab: 'data' }) };
+        if (lower.includes('слот')) {
+          const timeM = lower.match(/(\d{1,2}[:.]\d{2})/);
+          const time = timeM ? timeM[1].replace('.', ':').padStart(5, '0') : '15:00';
+          const date = lower.includes('завтра') ? addDaysISO(todayISO(), 1) : (lower.includes('послезавтра') ? addDaysISO(todayISO(), 2) : todayISO());
+          return { reply: executeAssistantAction({ type: 'add_slot', date, time }) };
+        }
+        if (lower.includes('спиш') || lower.includes('списат') || lower.includes('отмет') || lower.includes('визит')) {
+          const client = findClientByMention(text, state.clients);
+          if (client) return { reply: executeAssistantAction({ type: 'log_visit', clientName: client.name, deduct: !lower.includes('без списан') }) };
+        }
+        if (lower.includes('абонемент') || lower.includes('продли') || lower.includes('занят')) {
+          const client = findClientByMention(text, state.clients);
+          if (client) {
+            const totalM = lower.match(/(\d+)\s*(?:занят|трен|разов)/i);
+            const priceM = lower.match(/(?:за|цена|сумма|на)\s*(\d{3,7})/i) || lower.match(/(\d{4,7})/);
+            return {
+              reply: executeAssistantAction({
+                type: 'add_sub',
+                clientName: client.name,
+                total: totalM ? parseInt(totalM[1], 10) : 12,
+                days: 30,
+                price: priceM ? parseFloat(priceM[1]) : 45000,
+                currency: '₸'
+              })
+            };
+          }
+        }
+        if (lower.includes('добав') && (lower.includes('клиент') || lower.includes('спортсмен'))) {
+          const cleaned = text.replace(/добав[ьить]*\s*(нового\s*)?(клиент[ау]?|спортсмен[ау]?)\s*/i, '').replace(/(цель|вес|телефон|заметка).*$/i, '').trim();
+          const weightM = lower.match(/вес\s*(\d{2,3}(?:[.,]\d)?)/i);
+          const phoneM = text.match(/(\+?\d[\d\s\-()]{7,15}\d)/);
+          const goalPart = lower.includes('суш') || lower.includes('похуд') ? 'Сушка / Похудение' : (lower.includes('сил') ? 'Силовой прогресс' : 'Набор массы');
+          const name = cleaned.split(/\s+/).slice(0, 2).join(' ').replace(/^./, ch => ch.toUpperCase());
+          if (name && name.length >= 2) {
+            return { reply: executeAssistantAction({ type: 'add_client', name, goal: goalPart, weight: weightM ? weightM[1].replace(',', '.') : '', phone: phoneM ? phoneM[1] : '' }) };
+          }
+        }
+        return null;
+      };
+
+      const callGeminiAssistant = async (promptText) => {
+        const apiKey = String(aiSettings.apiKey || '').trim();
+        if (!apiKey) return null;
+        const model = aiSettings.model || 'gemini-2.5-flash-lite';
+        const compactRoster = state.clients.slice(0, 25).map(c => ({
+          id: c.id, name: c.name, code: c.shareCode, goal: c.goal, weight: c.currentWeight, sub: getSubInfo(c).label
+        }));
+        const systemInstruction = [
+          'Ты ассистент приложения тренера Coach Pro. Отвечай кратко на русском.',
+          'Если нужно действие в базе, верни JSON без ```json: {"reply":"...","actions":[...]}',
+          'Actions: add_client{name,goal,weight,phone}, log_visit{clientName,deduct,note}, add_sub{clientName,title,total,days,price,currency}, add_slot{date,time}, set_timer{seconds,start}, open_tab{tab}, summary{}.',
+          `Дата: ${todayISO()}. Клиенты: ${JSON.stringify(compactRoster)}`
+        ].join('\n');
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{ role: 'user', parts: [{ text: promptText }] }],
+            generationConfig: { temperature: 0.25, maxOutputTokens: 600 }
+          })
+        });
+        if (!res.ok) throw new Error(`Gemini ${res.status}`);
+        const data = await res.json();
+        const rawOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const cleanedJson = rawOut.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+        try {
+          const parsed = JSON.parse(cleanedJson);
+          const logs = Array.isArray(parsed.actions) ? parsed.actions.map(executeAssistantAction) : [];
+          return [parsed.reply, ...logs].filter(Boolean).join('\n') || rawOut;
+        } catch (e) {
+          return rawOut;
+        }
+      };
+
+      const sendAssistantPrompt = async (explicitText = null) => {
+        const text = String(explicitText !== null ? explicitText : aiInput).trim();
+        if (!text || aiBusy) return;
+        if (explicitText === null) setAiInput('');
+        setAiMessages(prev => [...prev, { id: `u_${Date.now()}`, role: 'user', text }]);
+        setAiBusy(true);
+        try {
+          const localHit = parseLocalCommand(text);
+          if (localHit) {
+            setAiMessages(prev => [...prev, { id: `a_${Date.now()}`, role: 'assistant', text: localHit.reply }]);
+            speakText(localHit.reply);
+            return;
+          }
+          if (aiSettings.apiKey && aiSettings.apiKey.trim()) {
+            const gemReply = await callGeminiAssistant(text);
+            setAiMessages(prev => [...prev, { id: `a_${Date.now()}`, role: 'assistant', text: gemReply }]);
+            speakText(gemReply);
+          } else {
+            setAiMessages(prev => [...prev, {
+              id: `a_${Date.now()}`,
+              role: 'assistant',
+              text: 'Команда не распознана офлайн, а ключ Gemini API не задан. Откройте «⚙ API» или используйте команды: «Добавь клиента ...», «Спиши тренировку у ...», «Продли абонемент ...», «Слот на завтра в 15:00», «Таймер 90 сек», «Сводка».'
+            }]);
+          }
+        } catch (err) {
+          setAiMessages(prev => [...prev, { id: `a_${Date.now()}_e`, role: 'assistant', text: `Ошибка: ${err.message || err}` }]);
+        } finally {
+          setAiBusy(false);
+        }
+      };
+
+      const toggleVoiceInput = () => {
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) return notify('Голосовой ввод недоступен в этом WebView — используйте текст');
+        if (isListening && speechRecRef.current) {
+          try { speechRecRef.current.stop(); } catch (e) {}
+          setIsListening(false);
+          return;
+        }
+        try {
+          const rec = new SpeechRec();
+          rec.lang = 'ru-RU';
+          rec.interimResults = false;
+          rec.maxAlternatives = 1;
+          rec.onstart = () => { setIsListening(true); notify('🎙️ Слушаю...'); };
+          rec.onresult = (event) => {
+            const transcript = event.results?.[0]?.[0]?.transcript || '';
+            if (transcript) { setAiInput(transcript); sendAssistantPrompt(transcript); }
+          };
+          rec.onerror = (ev) => { setIsListening(false); notify(`Микрофон: ${ev.error || 'ошибка'}`); };
+          rec.onend = () => setIsListening(false);
+          speechRecRef.current = rec;
+          rec.start();
+        } catch (e) {
+          setIsListening(false);
+          notify('Ошибка запуска микрофона');
+        }
+      };
 
       const toastTimerRef = useRef(null);
       const notify = (msg) => {
@@ -2527,7 +2896,114 @@
                   </div>
                 </div>
               )}
-            </main>
+            
+            {/* 5. AI-АССИСТЕНТ С ГОЛОСОВЫМ ВВОДОМ */}
+            {tab === 'ai' && (
+              <div className="space-y-3">
+                <div className="bg-[#14171D] border border-yellow-400/40 rounded-2xl p-3.5 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-black text-yellow-400 uppercase tracking-wide">⚡ CoachPro AI • Голос и команды</div>
+                    <div className="text-[11px] text-gray-400">
+                      {aiSettings.apiKey ? `Gemini (${aiSettings.model}) + локальные команды` : 'Офлайн-команды активны • можно подключить Gemini API'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAiConfig(v => !v)}
+                    className="px-3 py-1.5 rounded-xl bg-[#0F1115] border border-[#282C37] text-[11px] font-bold text-yellow-400 shrink-0"
+                  >
+                    {showAiConfig ? 'Скрыть ключ' : '⚙ API'}
+                  </button>
+                </div>
+
+                {showAiConfig && (
+                  <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3.5 space-y-2.5 text-xs">
+                    <div>
+                      <label className="text-gray-400 block mb-1">Gemini API Key (опционально)</label>
+                      <input
+                        type="password"
+                        value={aiSettings.apiKey || ''}
+                        onChange={e => setAiSettings(prev => ({ ...prev, apiKey: e.target.value }))}
+                        placeholder="AIzaSy..."
+                        className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-xs text-white outline-none"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-gray-400 block mb-1">Модель</label>
+                        <select
+                          value={aiSettings.model || 'gemini-2.5-flash-lite'}
+                          onChange={e => setAiSettings(prev => ({ ...prev, model: e.target.value }))}
+                          className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs"
+                        >
+                          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+                          <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                        </select>
+                      </div>
+                      <label className="flex items-center gap-2 bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 cursor-pointer mt-5">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(aiSettings.autoSpeak)}
+                          onChange={e => setAiSettings(prev => ({ ...prev, autoSpeak: e.target.checked }))}
+                        />
+                        <span className="text-[11px] font-bold text-gray-200">Озвучивать ответ</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                <div className="bg-[#1A1D24] border border-[#282C37] rounded-2xl p-3 space-y-2.5 max-h-[46vh] overflow-y-auto">
+                  {aiMessages.map(m => (
+                    <div key={m.id} className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
+                      <div className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs whitespace-pre-line leading-relaxed ${
+                        m.role === 'user' ? 'bg-yellow-400 text-[#090A0D] font-bold' : 'bg-[#0F1115] border border-[#282C37] text-gray-100'
+                      }`}>
+                        {m.text}
+                      </div>
+                      {Array.isArray(m.actions) && m.actions.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2">
+                          {m.actions.map((sample, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => sendAssistantPrompt(sample)}
+                              className="text-[10px] px-2.5 py-1 rounded-lg bg-[#0F1115] border border-yellow-400/35 text-yellow-300 font-semibold text-left"
+                            >
+                              {sample}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                  {aiBusy && <div className="text-xs text-yellow-400 font-bold px-2">⏳ Выполняю...</div>}
+                  <div ref={aiEndRef} />
+                </div>
+
+                <form onSubmit={e => { e.preventDefault(); sendAssistantPrompt(); }} className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleVoiceInput}
+                    className={`w-11 h-11 rounded-2xl border flex items-center justify-center text-base font-black shrink-0 transition ${
+                      isListening ? 'bg-yellow-400 text-[#090A0D] border-yellow-300 animate-pulse' : 'bg-[#1A1D24] border-yellow-400/50 text-yellow-400'
+                    }`}
+                  >
+                    {isListening ? '⏹' : '🎙'}
+                  </button>
+                  <input
+                    type="text"
+                    value={aiInput}
+                    onChange={e => setAiInput(e.target.value)}
+                    placeholder="Скажите или напишите команду..."
+                    className="flex-1 bg-[#1A1D24] border border-[#282C37] focus:border-yellow-400 rounded-2xl px-3.5 py-3 text-xs text-white outline-none"
+                  />
+                  <button type="submit" disabled={aiBusy} className="px-4 h-11 rounded-2xl bg-yellow-400 text-[#090A0D] font-black text-xs shrink-0">
+                    Пуск
+                  </button>
+                </form>
+              </div>
+            )}
+          </main>
 
             {gifModal.open && (
               <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setGifModal({ open: false, title: '', mediaSrc: '', note: '' })}>
@@ -2599,6 +3075,7 @@
                     {tab === 'workouts' && 'Сплиты, гифки упражнений и визиты'}
                     {tab === 'tools' && 'Таймер, КБЖУ, 1ПМ и % от максимума'}
                     {tab === 'data' && 'Доход за период, сводка и бэкап'}
+                    {tab === 'ai' && 'Голосовой и текстовый ассистент управления'}
                   </p>
                 </div>
               </div>
@@ -2617,6 +3094,14 @@
                     {formatTime(timerRem)}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => { setTab('ai'); setTimeout(() => toggleVoiceInput(), 120); }}
+                  title="Голосовой AI-ассистент"
+                  className={`w-8 h-8 rounded-xl border flex items-center justify-center text-xs font-black transition ${isListening ? 'bg-yellow-400 text-black border-yellow-300 animate-pulse' : 'bg-[#1A1D24] border-yellow-400/50 text-yellow-400'}`}
+                >
+                  🎙
+                </button>
                 <button
                   onClick={() => setLoginModalOpen(true)}
                   className="px-2.5 py-1.5 rounded-xl bg-[#1A1D24] border border-[#282C37] hover:border-amber-500/50 text-[11px] font-bold text-amber-400"
@@ -3444,17 +3929,18 @@
 
           {/* НИЖНЯЯ НАВИГАЦИЯ */}
           <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#14171D]/95 backdrop-blur border-t border-[#282C37] nav-safe">
-            <div className="max-w-lg mx-auto grid grid-cols-4 h-16">
+            <div className="max-w-lg mx-auto grid grid-cols-5 h-16">
               {[
                 ['clients', 'Клиенты', '👥'],
                 ['workouts', 'Тренировки', '🏋️'],
                 ['tools', 'Инструменты', '⏱'],
-                ['data', 'Данные', '💰']
+                ['data', 'Данные', '💰'],
+                ['ai', 'AI', '⚡']
               ].map(([key, label, icon]) => (
                 <button
                   key={key}
                   onClick={() => setTab(key)}
-                  className={`flex flex-col items-center justify-center gap-0.5 transition ${tab === key ? 'text-amber-500' : 'text-gray-400'}`}
+                  className={`flex flex-col items-center justify-center gap-0.5 transition ${tab === key ? 'text-yellow-400' : 'text-gray-400'}`}
                 >
                   <span className="text-lg leading-none">{icon}</span>
                   <span className="text-[11px] font-bold">{label}</span>
