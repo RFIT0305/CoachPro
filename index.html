@@ -725,9 +725,9 @@
       const [aiSettings, setAiSettings] = useState(() => {
         try {
           const raw = localStorage.getItem(AI_SETTINGS_KEY);
-          if (raw) return { apiKey: '', model: 'gemini-2.5-flash-lite', autoSpeak: false, ...JSON.parse(raw) };
+          if (raw) return { apiKey: '', model: 'gemini-3.5-flash-lite', autoSpeak: false, ...JSON.parse(raw) };
         } catch (e) {}
-        return { apiKey: '', model: 'gemini-2.5-flash-lite', autoSpeak: false };
+        return { apiKey: '', model: 'gemini-3.5-flash-lite', autoSpeak: false };
       });
 
       const [aiMessages, setAiMessages] = useState(() => {
@@ -1006,7 +1006,14 @@
       const callGeminiAssistant = async (promptText) => {
         const apiKey = String(aiSettings.apiKey || '').trim();
         if (!apiKey) return null;
-        const model = aiSettings.model || 'gemini-2.5-flash-lite';
+        const preferred = aiSettings.model || 'gemini-3.5-flash-lite';
+        const candidates = Array.from(new Set([
+          preferred,
+          'gemini-3.5-flash-lite',
+          'gemini-3.8-flash',
+          'gemini-2.5-flash-lite',
+          'gemini-2.5-flash'
+        ]));
         const curClients = stateRef.current?.clients || [];
         const compactRoster = curClients.slice(0, 25).map(c => ({
           id: c.id, name: c.name, code: c.shareCode, goal: c.goal, weight: c.currentWeight, sub: getSubInfo(c).label
@@ -1017,27 +1024,50 @@
           'Actions: add_client{name,goal,weight,phone}, log_visit{clientName,deduct,note}, add_sub{clientName,title,total,days,price,currency}, add_slot{date,time}, set_timer{seconds,start}, open_tab{tab}, summary{}.',
           `Дата: ${todayISO()}. Клиенты: ${JSON.stringify(compactRoster)}`
         ].join('\n');
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents: [{ role: 'user', parts: [{ text: promptText }] }],
-            generationConfig: { temperature: 0.25, maxOutputTokens: 600 }
-          })
-        });
-        if (!res.ok) throw new Error(`Gemini ${res.status}`);
-        const data = await res.json();
-        const rawOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        const cleanedJson = rawOut.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
-        try {
-          const parsed = JSON.parse(cleanedJson);
-          const logs = Array.isArray(parsed.actions) ? parsed.actions.map(executeAssistantAction) : [];
-          return [parsed.reply, ...logs].filter(Boolean).join('\n') || rawOut;
-        } catch (e) {
-          return rawOut;
+
+        let lastStatus = 0;
+        let lastErrText = '';
+        for (const mName of candidates) {
+          for (const ver of ['v1beta', 'v1']) {
+            const url = `[https://generativelanguage.googleapis.com/$](https://generativelanguage.googleapis.com/$){ver}/models/${encodeURIComponent(mName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const bodyPayload = ver === 'v1beta'
+              ? {
+                  systemInstruction: { parts: [{ text: systemInstruction }] },
+                  contents: [{ role: 'user', parts: [{ text: promptText }] }],
+                  generationConfig: { temperature: 0.25, maxOutputTokens: 600 }
+                }
+              : {
+                  contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\nЗапрос: ${promptText}` }] }],
+                  generationConfig: { temperature: 0.25, maxOutputTokens: 600 }
+                };
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(bodyPayload)
+            });
+            if (res.ok) {
+              if (mName !== preferred) {
+                setAiSettings(prev => ({ ...prev, model: mName }));
+              }
+              const data = await res.json();
+              const rawOut = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+              const cleanedJson = rawOut.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+              try {
+                const parsed = JSON.parse(cleanedJson);
+                const logs = Array.isArray(parsed.actions) ? parsed.actions.map(executeAssistantAction) : [];
+                return [parsed.reply, ...logs].filter(Boolean).join('\n') || rawOut;
+              } catch (e) {
+                return rawOut;
+              }
+            }
+            lastStatus = res.status;
+            try { lastErrText = await res.text(); } catch (e) {}
+            if (res.status !== 404) {
+              throw new Error(`Gemini ${res.status}${lastErrText ? `: ${lastErrText.slice(0, 120)}` : ''}`);
+            }
+          }
         }
+        throw new Error(`Gemini ${lastStatus || 404} (проверены модели: ${candidates.join(', ')})`);
       };
 
       const sendAssistantPrompt = async (explicitText = null) => {
@@ -1071,7 +1101,7 @@
         }
       };
 
-      const toggleVoiceInput = () => {
+      const toggleVoiceInput = async () => {
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRec) return notify('Голосовой ввод недоступен в этом WebView — используйте текст');
         if (isListening && speechRecRef.current) {
@@ -1080,6 +1110,16 @@
           return;
         }
         try {
+          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            try {
+              const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+              stream.getTracks().forEach(t => t.stop());
+            } catch (permErr) {
+              if (permErr && permErr.name === 'NotAllowedError') {
+                return notify('Разрешите «Микрофон» в настройках Android для приложения');
+              }
+            }
+          }
           const rec = new SpeechRec();
           rec.lang = 'ru-RU';
           rec.interimResults = false;
@@ -1089,7 +1129,15 @@
             const transcript = event.results?.[0]?.[0]?.transcript || '';
             if (transcript) { setAiInput(transcript); sendAssistantPrompt(transcript); }
           };
-          rec.onerror = (ev) => { setIsListening(false); notify(`Микрофон: ${ev.error || 'ошибка'}`); };
+          rec.onerror = (ev) => {
+            setIsListening(false);
+            const code = ev?.error || 'ошибка';
+            if (code === 'not-allowed') {
+              notify('Микрофон заблокирован: проверьте разрешение в настройках Android или MainActivity.java');
+            } else {
+              notify(`Микрофон: ${code}`);
+            }
+          };
           rec.onend = () => setIsListening(false);
           speechRecRef.current = rec;
           rec.start();
@@ -3896,6 +3944,8 @@
                             onChange={e => setAiSettings(prev => ({ ...prev, model: e.target.value }))}
                             className="w-full bg-[#1A1D24] border border-[#282C37] rounded-xl px-2.5 py-2 text-xs text-white outline-none"
                           >
+                            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
                             <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
                             <option value="gemini-2.5-flash">gemini-2.5-flash</option>
                           </select>
@@ -4019,7 +4069,7 @@
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className="text-xs text-gray-400 block mb-1">Телефон</label>
-                      <input type="tel" value={clientForm.phone} onChange={e => setClientForm({ ...clientForm, phone: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2.5 text-sm outline-none" />
+                      <input type="tel" value={clientForm.phone} onChange={e => setClientForm({ ...clientForm, phone: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-2.5 text-sm outline-none" />
                     </div>
                     <div>
                       <label className="text-xs text-gray-400 block mb-1">Цель</label>
@@ -4563,21 +4613,8 @@
                     required
                     value={renameDayModal.name}
                     onChange={e => setRenameDayModal({ ...renameDayModal, name: e.target.value })}
-                    placeholder="Например: Грудь, Руки, Спина, Плечи"
-                    className="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-3.5 py-3 text-sm outline-none"
+                    className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-3 text-sm outline-none"
                   />
-                  <div className="flex flex-wrap gap-1.5">
-                    {['Грудь', 'Спина', 'Ноги', 'Плечи', 'Руки'].map(preset => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setRenameDayModal({ ...renameDayModal, name: preset })}
-                        className="px-2.5 py-1 rounded-lg bg-[#0F1115] border border-[#282C37] text-xs font-bold text-amber-400"
-                      >
-                        {preset}
-                      </button>
-                    ))}
-                  </div>
                   <button type="submit" className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm">
                     Сохранить название
                   </button>
@@ -4591,155 +4628,161 @@
             <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
               <div className="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3">
                 <div className="flex justify-between items-center">
-                  <h3 className="text-base font-extrabold">Перенести упражнение в день</h3>
+                  <h3 className="text-base font-extrabold">Перенести упражнение в другой день</h3>
                   <button onClick={() => setMoveExModal({ open: false, exId: null, targetDayId: '' })} className="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400">✕</button>
                 </div>
                 <form onSubmit={handleConfirmMoveExercise} className="space-y-3">
-                  <select
-                    value={moveExModal.targetDayId}
-                    onChange={e => setMoveExModal({ ...moveExModal, targetDayId: e.target.value })}
-                    className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-3 text-sm font-bold"
-                  >
-                    {otherDaysForMove.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </select>
+                  <div>
+                    <label className="text-xs text-gray-400 block mb-1">Целевой тренировочный день</label>
+                    <select
+                      value={moveExModal.targetDayId}
+                      onChange={e => setMoveExModal({ ...moveExModal, targetDayId: e.target.value })}
+                      className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-3 text-sm font-bold text-white outline-none"
+                    >
+                      {otherDaysForMove.map(d => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
                   <button type="submit" className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm">
-                    Перенести
+                    Перенести упражнение
                   </button>
                 </form>
               </div>
             </div>
           )}
 
-          {/* МОДАЛКА УПРАЖНЕНИЯ + ПРОШЛЫЙ ВЕС + ВИДЕО В GIF */}
+          {/* МОДАЛКА УПРАЖНЕНИЯ + БЫСТРАЯ ПРОГРЕССИЯ + ВИДЕО -> GIF */}
           {exModal.open && (
             <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
               <div className="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-4 space-y-3 max-h-[92vh] overflow-y-auto">
                 <div className="flex justify-between items-center">
-                  <h3 className="text-base font-extrabold">{exModal.editId ? 'Изменить упражнение' : 'Новое упражнение'}</h3>
+                  <h3 className="text-base font-extrabold">{exModal.editId ? 'Редактировать упражнение' : 'Добавить упражнение'}</h3>
                   <button onClick={() => setExModal({ open: false, editId: null })} className="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400">✕</button>
                 </div>
                 <form onSubmit={handleSaveExercise} className="space-y-3">
                   <div>
-                    <label className="text-xs text-gray-400 block mb-1">Название *</label>
-                    <input type="text" required value={exForm.name} onChange={e => setExForm({ ...exForm, name: e.target.value })} placeholder="Жим штанги лёжа" className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-2.5 text-sm outline-none" />
+                    <label className="text-xs text-gray-400 block mb-1">Название</label>
+                    <input type="text" required value={exForm.name} onChange={e => setExForm({ ...exForm, name: e.target.value })} placeholder="Жим штанги лёжа" className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-2.5 text-sm" />
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
                       <label className="text-xs text-gray-400 block mb-1">Подходы</label>
-                      <input type="number" min="1" max="12" value={exForm.sets} onChange={e => setExForm({ ...exForm, sets: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm font-bold" />
+                      <input type="number" min="1" max="12" value={exForm.sets} onChange={e => setExForm({ ...exForm, sets: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm font-bold text-center" />
                     </div>
                     <div>
                       <label className="text-xs text-gray-400 block mb-1">Повторы</label>
-                      <input type="text" value={exForm.reps} onChange={e => setExForm({ ...exForm, reps: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm font-bold" />
+                      <input type="text" value={exForm.reps} onChange={e => setExForm({ ...exForm, reps: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm font-bold text-center" />
                     </div>
                     <div>
                       <label className="text-xs text-gray-400 block mb-1">Вес (кг)</label>
-                      <input type="number" step="0.5" value={exForm.weight} onChange={e => setExForm({ ...exForm, weight: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm font-bold text-amber-400" />
+                      <input type="number" step="0.5" value={exForm.weight} onChange={e => setExForm({ ...exForm, weight: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3 py-2 text-sm font-bold text-center text-amber-400" />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => applyLastExerciseWeight(0)}
-                      className="bg-[#0F1115] border border-amber-500/40 text-amber-400 font-bold py-2 rounded-xl text-[11px]"
-                    >
-                      ↺ Прошлый вес
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyLastExerciseWeight(2.5)}
-                      className="bg-[#0F1115] border border-[#282C37] text-emerald-400 font-bold py-2 rounded-xl text-[11px]"
-                    >
-                      +2.5 кг
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => applyLastExerciseWeight(5)}
-                      className="bg-[#0F1115] border border-[#282C37] text-emerald-400 font-bold py-2 rounded-xl text-[11px]"
-                    >
-                      +5 кг
-                    </button>
+                  {/* Быстрая прогрессия веса */}
+                  <div className="bg-[#0F1115] border border-[#282C37] rounded-xl p-2.5 space-y-1.5">
+                    <div className="text-[11px] font-bold text-gray-400">⚡ Прогрессия от прошлого веса по названию упражнения:</div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      <button type="button" onClick={() => applyLastExerciseWeight(0)} className="py-1.5 rounded-lg bg-[#1A1D24] border border-[#282C37] text-[11px] font-bold text-gray-200">
+                        Прошлый
+                      </button>
+                      <button type="button" onClick={() => applyLastExerciseWeight(2.5)} className="py-1.5 rounded-lg bg-[#1A1D24] border border-emerald-500/40 text-[11px] font-bold text-emerald-400">
+                        +2.5 кг
+                      </button>
+                      <button type="button" onClick={() => applyLastExerciseWeight(5)} className="py-1.5 rounded-lg bg-[#1A1D24] border border-emerald-500/40 text-[11px] font-bold text-emerald-400">
+                        +5 кг
+                      </button>
+                      <button type="button" onClick={() => applyLastExerciseWeight(-2.5)} className="py-1.5 rounded-lg bg-[#1A1D24] border border-amber-500/40 text-[11px] font-bold text-amber-400">
+                        -2.5 кг
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Блок создания и прикрепления GIF */}
+                  <div>
+                    <label className="text-xs text-gray-400 block mb-1">Заметка по технике</label>
+                    <input type="text" value={exForm.note} onChange={e => setExForm({ ...exForm, note: e.target.value })} placeholder="Локти под 45°, пауза 1 сек внизу" className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-2 text-sm" />
+                  </div>
+
+                  {/* БЛОК ВИДЕО -> GIF И ПРИКРЕПЛЕНИЯ ГИФКИ */}
                   <div className="bg-[#0F1115] border border-[#282C37] rounded-2xl p-3 space-y-2.5">
-                    <div className="text-xs font-extrabold text-amber-400">🎬 GIF-демонстрация техники для клиента</div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-amber-400">🎞️ Демонстрация техники (Видео → GIF)</span>
+                      {(exForm.gifDataUrl || exForm.gifUrl) && (
+                        <button
+                          type="button"
+                          onClick={() => setExForm(prev => ({ ...prev, gifDataUrl: '', gifUrl: '' }))}
+                          className="text-[11px] text-red-400 underline"
+                        >
+                          Убрать GIF
+                        </button>
+                      )}
+                    </div>
+
                     <div className="grid grid-cols-2 gap-2">
-                      <label className="bg-[#1A1D24] border border-[#282C37] rounded-xl py-2 px-2.5 text-[11px] font-bold text-center cursor-pointer text-gray-200">
-                        📹 Загрузить видео
+                      <label className="bg-[#1A1D24] border border-amber-500/40 text-amber-400 font-bold py-2.5 px-2 rounded-xl text-[11px] text-center cursor-pointer">
+                        🎬 Выбрать видео (MP4/MOV)
                         <input type="file" accept="video/*" onChange={handleVideoFileChange} className="hidden" />
                       </label>
-                      <label className="bg-[#1A1D24] border border-[#282C37] rounded-xl py-2 px-2.5 text-[11px] font-bold text-center cursor-pointer text-emerald-400">
-                        🎞 Готовый GIF-файл
-                        <input type="file" accept="image/gif" onChange={handleGifFileChange} className="hidden" />
+                      <label className="bg-[#1A1D24] border border-[#282C37] text-gray-200 font-bold py-2.5 px-2 rounded-xl text-[11px] text-center cursor-pointer">
+                        📎 Загрузить готовую GIF
+                        <input type="file" accept="image/gif,image/*" onChange={handleGifFileChange} className="hidden" />
                       </label>
                     </div>
 
                     <input
                       type="url"
-                      value={exForm.gifUrl || ''}
+                      value={exForm.gifUrl}
                       onChange={e => setExForm({ ...exForm, gifUrl: e.target.value })}
-                      placeholder="Или прямая ссылка на GIF (https://... .gif)"
-                      className="w-full bg-[#1A1D24] border border-[#282C37] rounded-xl px-3 py-2 text-xs text-gray-200 placeholder-gray-500 outline-none"
+                      placeholder="Или вставьте прямую ссылку на .gif (https://...)"
+                      className="w-full bg-[#1A1D24] border border-[#282C37] rounded-xl px-3 py-2 text-xs text-gray-200"
                     />
 
                     {videoSrcUrl && (
-                      <div className="space-y-2 pt-1">
+                      <div className="space-y-2 pt-1 border-t border-[#282C37]">
                         <video
                           ref={previewVideoRef}
                           src={videoSrcUrl}
                           controls
+                          muted
                           playsInline
-                          className="w-full max-h-48 rounded-xl bg-black border border-[#282C37]"
+                          className="w-full max-h-44 rounded-xl bg-black"
                         />
-                        <div className="grid grid-cols-4 gap-1.5 text-[10px]">
+                        <div className="grid grid-cols-3 gap-2 text-[11px]">
                           <div>
-                            <span className="text-gray-400 block mb-0.5">Старт (с)</span>
+                            <label className="text-gray-400 block mb-0.5">Старт (сек)</label>
                             <input
                               type="number"
-                              min="0"
                               step="0.5"
+                              min="0"
                               value={gifStartSec}
                               onChange={e => setGifStartSec(e.target.value)}
-                              className="w-full bg-[#1A1D24] border border-[#282C37] rounded-lg px-2 py-1.5 text-xs"
+                              className="w-full bg-[#1A1D24] border border-[#282C37] rounded-lg px-2 py-1.5 text-white"
                             />
                           </div>
                           <div>
-                            <span className="text-gray-400 block mb-0.5">Длит. (с)</span>
-                            <input
-                              type="number"
-                              min="0.5"
-                              max="8"
-                              step="0.5"
-                              value={gifDurationSec}
-                              onChange={e => setGifDurationSec(e.target.value)}
-                              className="w-full bg-[#1A1D24] border border-[#282C37] rounded-lg px-2 py-1.5 text-xs"
-                            />
-                          </div>
-                          <div>
-                            <span className="text-gray-400 block mb-0.5">Кадров/с</span>
+                            <label className="text-gray-400 block mb-0.5">Длина (сек)</label>
                             <select
-                              value={gifFps}
-                              onChange={e => setGifFps(Number(e.target.value))}
-                              className="w-full bg-[#1A1D24] border border-[#282C37] rounded-lg px-1.5 py-1.5 text-xs"
+                              value={gifDurationSec}
+                              onChange={e => setGifDurationSec(Number(e.target.value))}
+                              className="w-full bg-[#1A1D24] border border-[#282C37] rounded-lg px-2 py-1.5 text-white"
                             >
-                              <option value={4}>4</option>
-                              <option value={6}>6</option>
-                              <option value={8}>8</option>
-                              <option value={10}>10</option>
+                              <option value={2}>2 сек</option>
+                              <option value={3}>3 сек</option>
+                              <option value={4}>4 сек</option>
+                              <option value={5}>5 сек</option>
                             </select>
                           </div>
                           <div>
-                            <span className="text-gray-400 block mb-0.5">Ширина</span>
+                            <label className="text-gray-400 block mb-0.5">Кадров/сек</label>
                             <select
-                              value={gifWidth}
-                              onChange={e => setGifWidth(Number(e.target.value))}
-                              className="w-full bg-[#1A1D24] border border-[#282C37] rounded-lg px-1.5 py-1.5 text-xs"
+                              value={gifFps}
+                              onChange={e => setGifFps(Number(e.target.value))}
+                              className="w-full bg-[#1A1D24] border border-[#282C37] rounded-lg px-2 py-1.5 text-white"
                             >
-                              <option value={180}>180px</option>
-                              <option value={220}>220px</option>
-                              <option value={280}>280px</option>
+                              <option value={5}>5 fps (легче)</option>
+                              <option value={6}>6 fps</option>
+                              <option value={8}>8 fps (плавнее)</option>
                             </select>
                           </div>
                         </div>
@@ -4747,43 +4790,34 @@
                           type="button"
                           disabled={gifBusy}
                           onClick={generateGifFromVideo}
-                          className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-xs"
+                          className="w-full bg-emerald-500 disabled:opacity-50 text-[#0F1115] font-extrabold py-2.5 rounded-xl text-xs"
                         >
-                          {gifBusy ? '⏳ Нарезаем GIF из видео...' : '⚡ Создать GIF из видео'}
+                          {gifBusy ? '⏳ Нарезаю кадры в GIF...' : '✨ Создать GIF из видео'}
                         </button>
                       </div>
                     )}
 
-                    {exForm.gifDataUrl && (
-                      <div className="space-y-2 pt-1">
-                        <div className="text-[11px] text-emerald-400 font-bold">Превью GIF:</div>
-                        <div className="rounded-xl overflow-hidden border border-[#282C37] bg-[#14171D]">
-                          <img src={exForm.gifDataUrl} alt="GIF preview" className="w-full max-h-48 object-contain mx-auto" />
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
+                    {(exForm.gifDataUrl || exForm.gifUrl) && (
+                      <div className="space-y-2 pt-1 border-t border-[#282C37]">
+                        <div className="text-[11px] text-emerald-400 font-bold">Предпросмотр GIF (так её увидит клиент):</div>
+                        <img
+                          src={exForm.gifDataUrl || exForm.gifUrl}
+                          alt="Предпросмотр GIF"
+                          className="w-full max-h-48 object-contain rounded-xl bg-black border border-[#282C37]"
+                        />
+                        {exForm.gifDataUrl && (
                           <button
                             type="button"
                             onClick={downloadCurrentGif}
-                            className="bg-[#1A1D24] border border-[#282C37] text-gray-200 font-bold py-2 rounded-xl text-[11px]"
+                            className="w-full bg-[#1A1D24] border border-[#282C37] text-gray-200 font-bold py-2 rounded-xl text-xs"
                           >
-                            ⬇ Скачать .gif
+                            ⬇ Скачать эту GIF на телефон
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setExForm(prev => ({ ...prev, gifDataUrl: '' }))}
-                            className="bg-[#1A1D24] border border-red-500/40 text-red-400 font-bold py-2 rounded-xl text-[11px]"
-                          >
-                            ✕ Убрать GIF
-                          </button>
-                        </div>
+                        )}
                       </div>
                     )}
                   </div>
 
-                  <div>
-                    <label className="text-xs text-gray-400 block mb-1">Заметка по технике</label>
-                    <input type="text" value={exForm.note} onChange={e => setExForm({ ...exForm, note: e.target.value })} className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-3.5 py-2.5 text-sm outline-none" />
-                  </div>
                   <button type="submit" className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm">
                     Сохранить упражнение
                   </button>
@@ -4792,18 +4826,12 @@
             </div>
           )}
 
-          {/* ВХОД ДЛЯ КЛИЕНТА */}
+          {/* МОДАЛКА ВХОДА КЛИЕНТА */}
           {loginModalOpen && (
-            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#1A1D24] border border-[#282C37] w-full max-w-sm rounded-3xl p-5 space-y-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <BrandBadgeIcon sizeClass="w-9 h-9" />
-                    <div>
-                      <h3 className="text-sm font-black text-white leading-tight">CP • Coach Pro</h3>
-                      <p className="text-[11px] text-gray-400">Вход для клиента по коду</p>
-                    </div>
-                  </div>
+            <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+              <div className="bg-[#1A1D24] border-t sm:border border-[#282C37] w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4">
+                <div className="flex justify-between items-center">
+                  <h3 className="text-base font-black">Кабинет клиента</h3>
                   <button onClick={() => setLoginModalOpen(false)} className="w-8 h-8 rounded-full bg-[#0F1115] text-gray-400">✕</button>
                 </div>
                 <form onSubmit={handleClientLogin} className="space-y-3">
@@ -4811,12 +4839,12 @@
                     type="text"
                     required
                     value={loginCodeInput}
-                    onChange={e => setLoginCodeInput(e.target.value)}
-                    placeholder="CP-9QKU"
-                    className="w-full bg-[#0F1115] border border-[#282C37] focus:border-amber-500 rounded-xl px-4 py-3 text-center text-lg font-black tracking-widest uppercase text-amber-400 outline-none"
+                    onChange={e => setLoginCodeInput(e.target.value.toUpperCase())}
+                    placeholder="Например: CP-A7K2"
+                    className="w-full bg-[#0F1115] border border-[#282C37] rounded-xl px-4 py-3 text-base font-black tracking-widest text-center text-amber-400 uppercase"
                   />
-                  <button type="submit" disabled={loginBusy} className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-3 rounded-xl text-sm">
-                    {loginBusy ? 'Загрузка...' : 'Открыть карточку'}
+                  <button type="submit" disabled={loginBusy} className="w-full bg-amber-500 text-[#0F1115] font-extrabold py-3.5 rounded-xl text-sm">
+                    {loginBusy ? 'Поиск карты...' : 'Открыть мою карту'}
                   </button>
                 </form>
               </div>
@@ -4826,61 +4854,8 @@
       );
     }
 
-    class ErrorBoundary extends React.Component {
-      constructor(props) {
-        super(props);
-        this.state = { error: null };
-      }
-      static getDerivedStateFromError(error) {
-        return { error };
-      }
-      render() {
-        if (this.state.error) {
-          return (
-            <div className="min-h-screen bg-[#0F1115] text-gray-100 p-5 flex items-center justify-center">
-              <div className="max-w-md w-full bg-[#1A1D24] border border-red-500/40 rounded-2xl p-4 space-y-3 text-xs">
-                <div className="text-sm font-black text-red-400">Ошибка интерфейса Coach Pro</div>
-                <div className="bg-[#0F1115] border border-[#282C37] rounded-xl p-3 font-mono text-[11px] text-gray-300 break-all">
-                  {String(this.state.error && (this.state.error.message || this.state.error))}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      try {
-                        localStorage.removeItem('coachpro_ai_history_v1');
-                      } catch (e) {}
-                      window.location.reload();
-                    }}
-                    className="bg-amber-500 text-[#0F1115] font-extrabold py-2.5 rounded-xl"
-                  >
-                    Перезагрузить
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const raw = localStorage.getItem('coachpro_v3_safety_snapshot') || localStorage.getItem('coachpro_v3_state') || '';
-                      if (raw && navigator.clipboard) navigator.clipboard.writeText(raw).catch(() => {});
-                      alert(raw ? 'Локальная база скопирована в буфер обмена!' : 'Локальная база пуста.');
-                    }}
-                    className="bg-[#0F1115] border border-emerald-500/40 text-emerald-400 font-bold py-2.5 rounded-xl"
-                  >
-                    Копировать базу
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        }
-        return this.props.children;
-      }
-    }
-
-    ReactDOM.createRoot(document.getElementById('root')).render(
-      <ErrorBoundary>
-        <App />
-      </ErrorBoundary>
-    );
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
   </script>
 </body>
 </html>
