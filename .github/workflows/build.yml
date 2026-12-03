@@ -38,12 +38,9 @@ jobs:
           import os, zlib, struct
 
           def make_png(size):
-              # Тёмно-чёрный фон (#090A0D) с жёлтой молнией (#FACC15) и жёлтой рамкой
               w = h = size
               raw = bytearray()
-              # Простой векторный тест молнии внутри квадрата [0..1]
               def in_bolt(nx, ny):
-                  # Полигон молнии: (0.58,0.12) -> (0.22,0.56) -> (0.47,0.56) -> (0.42,0.88) -> (0.78,0.44) -> (0.53,0.44)
                   pts = [(0.58,0.12),(0.22,0.56),(0.47,0.56),(0.42,0.88),(0.78,0.44),(0.53,0.44)]
                   inside = False
                   j = len(pts) - 1
@@ -56,7 +53,7 @@ jobs:
                   return inside
 
               for y in range(h):
-                  raw.append(0)  # filter type 0
+                  raw.append(0)
                   ny = y / float(h)
                   for x in range(w):
                       nx = x / float(w)
