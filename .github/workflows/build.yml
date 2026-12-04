@@ -27,7 +27,14 @@ jobs:
         run: |
           npm install
           mkdir -p www
-          cp index.html www/index.html
+          if [ -f "repo/index.html" ]; then
+            cp repo/index.html www/index.html
+          elif [ -f "index.html" ]; then
+            cp index.html www/index.html
+          else
+            echo "::error::Не найден index.html ни в repo/index.html, ни в корне репозитория."
+            exit 1
+          fi
           npx cap init "CoachPro" "kz.nomadfitness.coachpro" --web-dir=www
           npx cap add android
           npx cap sync android
