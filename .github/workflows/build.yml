@@ -116,11 +116,25 @@ jobs:
           print("Generated yellow-black launcher icons.")
           EOF
 
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-capacitor6
+          restore-keys: gradle-${{ runner.os }}-
+
       - name: Build Debug APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for i in 1 2 3 4; do
+            ./gradlew assembleDebug --no-daemon && exit 0
+            echo "Попытка $i не удалась, жду..."
+            sleep $((i*45))
+          done
+          exit 1
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
